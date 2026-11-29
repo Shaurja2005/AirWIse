@@ -1,0 +1,185 @@
+/** Deterministic fallback plan builder — no I/O, no LLM. */
+
+import {
+  levelFromUsAqi,
+  naqiFromPm,
+  severityLabel,
+  usAqiFromPm25,
+  whoRatio as computeWhoRatio,
+} from '../domain/aqi.js';
+import { ACTION_LIBRARY, buildFallbackActionIds, filterActions } from '../domain/knowledge/actionLibrary.js';
+import { t } from '../domain/knowledge/translations.js';
+import { assessRisk } from '../domain/risk.js';
+import { simulateExposure } from '../domain/exposure.js';
+import { findWindows } from '../domain/windows.js';
+import type {
+  AirSnapshot,
+  AqiStandard,
+  Audience,
+  Language,
+  PlanItem,
+  PlanRequest,
+  PlanResponse,
+  PlanResponseSnapshot,
+  SeverityLevel,
+  SensitiveGroup,
+  Trend,
+  Windows,
+} from '../../shared/types.js';
+import { TREND_CHANGE_RATIO } from '../../shared/constants.js';
+
+interface FallbackInput {
+  snapshot: AirSnapshot;
+  profile: PlanRequest['profile'];
+  audience: Audience;
+  language: Language;
+  standard: AqiStandard;
+  now: Date;
+}
+
+/**
+ * Builds a complete PlanResponse using only deterministic domain logic.
+ * No LLM call is made. Used as fallback when AI is unavailable or returns invalid output.
+ */
+export function buildFallbackPlan(input: FallbackInput): PlanResponse {
+  const { snapshot, profile, audience, language, standard, now } = input;
+  const pm25 = snapshot.current.pm25;
+  const pm10 = snapshot.current.pm10;
+
+  const { index, level } = standard === 'IN_NAQI'
+    ? naqiFromPm(pm25, pm10)
+    : { index: snapshot.current.usAqi ?? usAqiFromPm25(pm25), level: levelFromUsAqi(snapshot.current.usAqi ?? usAqiFromPm25(pm25)) };
+
+  const label = severityLabel(level, standard);
+  const trend = computeTrend(snapshot);
+  const whoRatioVal = computeWhoRatio(pm25);
+
+  const windowsResult: Windows = findWindows(snapshot.hourly, now) ?? {};
+
+  const risk = assessRisk(level, profile, standard);
+  const candidateActions = filterActions({ severity: level, profile, budget: profile.budget, audience });
+  const selectedIds = buildFallbackActionIds(candidateActions, level);
+
+  const selectedActions = selectedIds.map((id) => {
+    const def = ACTION_LIBRARY.find((a) => a.id === id);
+    if (!def) return null;
+    const item: PlanItem = {
+      actionId: def.id,
+      title: def.titleEn,
+      how: def.impact.basis,
+      why: def.impact.qualitative ?? def.impact.basis,
+      timing: def.when[0] ?? 'anytime',
+      effort: def.effort,
+      budgetTier: def.budgetTier,
+      impact: {
+        kind: def.impact.kind,
+        reduces: def.impact.reduces,
+        rangePct: def.impact.rangePct,
+        qualitative: def.impact.qualitative,
+        confidence: def.impact.confidence,
+        basis: def.impact.basis,
+      },
+      sourceIds: def.sourceIds,
+    };
+    return item;
+  }).filter((item): item is PlanItem => item !== null);
+
+  const morningItems = selectedActions.filter((i) => i.timing === 'morning');
+  const daytimeItems = selectedActions.filter((i) => i.timing === 'daytime');
+  const eveningItems = selectedActions.filter((i) => i.timing === 'evening');
+  const anyItems = selectedActions.filter((i) => i.timing === 'anytime');
+  const indoorItems = selectedActions.filter((i) =>
+    ACTION_LIBRARY.find((a) => a.id === i.actionId)?.category === 'indoor'
+  );
+  const sustainableItems = selectedActions.filter((i) => {
+    const cat = ACTION_LIBRARY.find((a) => a.id === i.actionId)?.category;
+    return cat === 'transport' || cat === 'energy';
+  });
+
+  const selectedEffects = candidateActions
+    .filter((a) => selectedIds.includes(a.id))
+    .flatMap((a) => a.effects);
+
+  const exposure = simulateExposure({
+    profile,
+    pm25,
+    severity: level,
+    effects: selectedEffects,
+  });
+
+  const snapshotOut: PlanResponseSnapshot = {
+    level,
+    label,
+    index,
+    standard,
+    whoRatio: whoRatioVal,
+    trend,
+    current: snapshot.current,
+    stale: false,
+  };
+
+  const familyNotes = buildFamilyNotes(profile, level, language);
+
+  return {
+    source: 'rules-fallback',
+    generatedAt: now.toISOString(),
+    language,
+    snapshot: snapshotOut,
+    windows: windowsResult,
+    risk,
+    headline: `Air quality is ${label} — here is what you can do today.`,
+    situationSummary: `Current PM2.5 is ${pm25.toFixed(0)} µg/m³ (${whoRatioVal.toFixed(1)}× WHO 24-h guideline). ${t('disclaimer.general', language)}`,
+    routine: {
+      morning: [...morningItems, ...anyItems.slice(0, 2)],
+      daytime: daytimeItems,
+      evening: eveningItems,
+    },
+    indoor: indoorItems,
+    sustainable: sustainableItems,
+    familyNotes,
+    exposure: {
+      baselineLabel: 'Estimated exposure without plan',
+      withPlanLabel: 'Estimated exposure with plan',
+      reductionPct: exposure.reductionPct,
+      assumptions: exposure.assumptions,
+    },
+    disclaimers: [t('disclaimer.general', language), t('disclaimer.redFlag', language)],
+    sources: ['who-aqg-2021', 'cpcb-naqi', 'epa-aqi-2026', 'airwise-exposure-model'],
+  };
+}
+
+function buildFamilyNotes(
+  profile: PlanRequest['profile'],
+  level: SeverityLevel,
+  _language: Language,
+): Array<{ group: SensitiveGroup; note: string }> {
+  const notes: Array<{ group: SensitiveGroup; note: string }> = [];
+  if (level < 2) return notes;
+  if (profile.children0to12 > 0) {
+    notes.push({ group: 'children', note: `Children breathe more air per body weight. Limit outdoor play above level ${level}.` });
+  }
+  if (profile.olderAdults > 0) {
+    notes.push({ group: 'older_adults', note: 'Adults 65+ are at higher risk. Reduce outdoor exposure today.' });
+  }
+  if (profile.pregnancy) {
+    notes.push({ group: 'pregnancy', note: 'Pregnancy increases sensitivity. Stay indoors during peak hours.' });
+  }
+  if (profile.respiratoryOrCardiac) {
+    notes.push({ group: 'respiratory_cardiac', note: 'Respiratory and cardiac conditions are aggravated by PM2.5. Follow your doctor\'s advice.' });
+  }
+  return notes;
+}
+
+function computeTrend(snapshot: AirSnapshot): Trend {
+  const hourly = snapshot.hourly;
+  if (hourly.length < 6) return 'steady';
+  const recent = hourly.slice(0, 3).map((h) => h.pm25);
+  const future = hourly.slice(3, 9).map((h) => h.pm25);
+  const avg = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / arr.length;
+  const recentAvg = avg(recent);
+  if (recentAvg === 0) return 'steady';
+  const diff = (avg(future) - recentAvg) / recentAvg;
+  if (diff > TREND_CHANGE_RATIO) return 'worsening';
+  if (diff < -TREND_CHANGE_RATIO) return 'improving';
+  return 'steady';
+}

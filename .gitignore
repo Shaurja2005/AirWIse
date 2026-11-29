@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+public/assets/
+public/index.html
+.env
+*.log
+.DS_Store
+docs/EVAL_RESULTS.md
