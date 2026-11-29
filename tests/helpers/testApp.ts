@@ -7,7 +7,6 @@ import { AirQualityService } from '../../src/server/services/airQualityService.j
 import { PlanService } from '../../src/server/services/planService.js';
 import { ChatService } from '../../src/server/services/chatService.js';
 import { pino } from 'pino';
-import { z } from 'zod';
 import type { AirQualityProvider } from '../../src/server/adapters/openMeteo.js';
 import type { AirSnapshot, GeoResult } from '../../src/shared/types.js';
 import type { Config } from '../../src/server/config.js';
@@ -41,22 +40,6 @@ const TEST_CONFIG: Config = {
   RATE_LIMIT_API_PER_MIN: 1000,
   RATE_LIMIT_LLM_PER_MIN: 1000,
 };
-
-/** Validates TEST_CONFIG shape against what parseConfig returns. */
-  NODE_ENV: z.string(),
-  PORT: z.number(),
-  LOG_LEVEL: z.string(),
-  GEMINI_API_KEY: z.string(),
-  GEMINI_MODEL: z.string(),
-  GEMINI_TIMEOUT_MS: z.number(),
-  GEMINI_MAX_OUTPUT_TOKENS: z.number(),
-  OPEN_METEO_TIMEOUT_MS: z.number(),
-  AIR_CACHE_TTL_S: z.number(),
-  PLAN_CACHE_TTL_S: z.number(),
-  CACHE_MAX_ENTRIES: z.number(),
-  RATE_LIMIT_API_PER_MIN: z.number(),
-  RATE_LIMIT_LLM_PER_MIN: z.number(),
-});
 
 /**
  * Creates an Express app wired to fake providers for testing.

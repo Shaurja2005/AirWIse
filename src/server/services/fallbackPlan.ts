@@ -37,30 +37,9 @@ interface FallbackInput {
   now: Date;
 }
 
-/**
- * Builds a complete PlanResponse using only deterministic domain logic.
- * No LLM call is made. Used as fallback when AI is unavailable or returns invalid output.
- */
-export function buildFallbackPlan(input: FallbackInput): PlanResponse {
-  const { snapshot, profile, audience, language, standard, now } = input;
-  const pm25 = snapshot.current.pm25;
-  const pm10 = snapshot.current.pm10;
-
-  const { index, level } = standard === 'IN_NAQI'
-    ? naqiFromPm(pm25, pm10)
-    : { index: snapshot.current.usAqi ?? usAqiFromPm25(pm25), level: levelFromUsAqi(snapshot.current.usAqi ?? usAqiFromPm25(pm25)) };
-
-  const label = severityLabel(level, standard);
-  const trend = computeTrend(snapshot);
-  const whoRatioVal = computeWhoRatio(pm25);
-
-  const windowsResult: Windows = findWindows(snapshot.hourly, now) ?? {};
-
-  const risk = assessRisk(level, profile, standard);
-  const candidateActions = filterActions({ severity: level, profile, budget: profile.budget, audience });
-  const selectedIds = buildFallbackActionIds(candidateActions, level);
-
-  const selectedActions = selectedIds.map((id) => {
+/** Builds the list of PlanItems from selected action IDs. */
+function buildPlanItems(selectedIds: string[]): PlanItem[] {
+  return selectedIds.map((id) => {
     const def = ACTION_LIBRARY.find((a) => a.id === id);
     if (!def) return null;
     const item: PlanItem = {
@@ -83,42 +62,56 @@ export function buildFallbackPlan(input: FallbackInput): PlanResponse {
     };
     return item;
   }).filter((item): item is PlanItem => item !== null);
+}
 
-  const morningItems = selectedActions.filter((i) => i.timing === 'morning');
-  const daytimeItems = selectedActions.filter((i) => i.timing === 'daytime');
-  const eveningItems = selectedActions.filter((i) => i.timing === 'evening');
-  const anyItems = selectedActions.filter((i) => i.timing === 'anytime');
-  const indoorItems = selectedActions.filter((i) =>
-    ACTION_LIBRARY.find((a) => a.id === i.actionId)?.category === 'indoor'
-  );
-  const sustainableItems = selectedActions.filter((i) => {
-    const cat = ACTION_LIBRARY.find((a) => a.id === i.actionId)?.category;
-    return cat === 'transport' || cat === 'energy';
-  });
+/** Groups plan items into routine time slots and by category. */
+function groupItems(items: PlanItem[]) {
+  return {
+    morning: items.filter((i) => i.timing === 'morning'),
+    daytime: items.filter((i) => i.timing === 'daytime'),
+    evening: items.filter((i) => i.timing === 'evening'),
+    anytime: items.filter((i) => i.timing === 'anytime'),
+    indoor: items.filter((i) => ACTION_LIBRARY.find((a) => a.id === i.actionId)?.category === 'indoor'),
+    sustainable: items.filter((i) => {
+      const cat = ACTION_LIBRARY.find((a) => a.id === i.actionId)?.category;
+      return cat === 'transport' || cat === 'energy';
+    }),
+  };
+}
+
+/**
+ * Builds a complete PlanResponse using only deterministic domain logic.
+ * No LLM call is made. Used as fallback when AI is unavailable or returns invalid output.
+ */
+export function buildFallbackPlan(input: FallbackInput): PlanResponse {
+  const { snapshot, profile, audience, language, standard, now } = input;
+  const pm25 = snapshot.current.pm25;
+  const pm10 = snapshot.current.pm10;
+
+  const { index, level } = standard === 'IN_NAQI'
+    ? naqiFromPm(pm25, pm10)
+    : { index: snapshot.current.usAqi ?? usAqiFromPm25(pm25), level: levelFromUsAqi(snapshot.current.usAqi ?? usAqiFromPm25(pm25)) };
+
+  const label = severityLabel(level, standard);
+  const trend = computeTrend(snapshot);
+  const whoRatioVal = computeWhoRatio(pm25);
+  const windowsResult: Windows = findWindows(snapshot.hourly, now) ?? {};
+  const risk = assessRisk(level, profile, standard);
+
+  const candidateActions = filterActions({ severity: level, profile, budget: profile.budget, audience });
+  const selectedIds = buildFallbackActionIds(candidateActions, level);
+  const selectedActions = buildPlanItems(selectedIds);
+  const grouped = groupItems(selectedActions);
 
   const selectedEffects = candidateActions
     .filter((a) => selectedIds.includes(a.id))
     .flatMap((a) => a.effects);
-
-  const exposure = simulateExposure({
-    profile,
-    pm25,
-    severity: level,
-    effects: selectedEffects,
-  });
+  const exposure = simulateExposure({ profile, pm25, severity: level, effects: selectedEffects });
 
   const snapshotOut: PlanResponseSnapshot = {
-    level,
-    label,
-    index,
-    standard,
-    whoRatio: whoRatioVal,
-    trend,
-    current: snapshot.current,
-    stale: false,
+    level, label, index, standard,
+    whoRatio: whoRatioVal, trend, current: snapshot.current, stale: false,
   };
-
-  const familyNotes = buildFamilyNotes(profile, level, language);
 
   return {
     source: 'rules-fallback',
@@ -130,13 +123,13 @@ export function buildFallbackPlan(input: FallbackInput): PlanResponse {
     headline: `Air quality is ${label} — here is what you can do today.`,
     situationSummary: `Current PM2.5 is ${pm25.toFixed(0)} µg/m³ (${whoRatioVal.toFixed(1)}× WHO 24-h guideline). ${t('disclaimer.general', language)}`,
     routine: {
-      morning: [...morningItems, ...anyItems.slice(0, 2)],
-      daytime: daytimeItems,
-      evening: eveningItems,
+      morning: [...grouped.morning, ...grouped.anytime.slice(0, 2)],
+      daytime: grouped.daytime,
+      evening: grouped.evening,
     },
-    indoor: indoorItems,
-    sustainable: sustainableItems,
-    familyNotes,
+    indoor: grouped.indoor,
+    sustainable: grouped.sustainable,
+    familyNotes: buildFamilyNotes(profile, level),
     exposure: {
       baselineLabel: 'Estimated exposure without plan',
       withPlanLabel: 'Estimated exposure with plan',
@@ -151,7 +144,6 @@ export function buildFallbackPlan(input: FallbackInput): PlanResponse {
 function buildFamilyNotes(
   profile: PlanRequest['profile'],
   level: SeverityLevel,
-  _language: Language,
 ): Array<{ group: SensitiveGroup; note: string }> {
   const notes: Array<{ group: SensitiveGroup; note: string }> = [];
   if (level < 2) return notes;

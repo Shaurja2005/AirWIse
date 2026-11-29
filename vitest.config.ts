@@ -3,6 +3,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    environmentMatchGlobs: [
+      ['tests/a11y/**', 'jsdom'],
+    ],
     include: ['tests/**/*.test.ts'],
     coverage: {
       provider: 'v8',

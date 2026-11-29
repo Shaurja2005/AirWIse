@@ -27,7 +27,6 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 // pino-http is a CJS module that exports a callable function as module.exports
 // Using createRequire to avoid ESM interop type issues.
 const _require = createRequire(import.meta.url);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 const pinoHttp = _require('pino-http') as (opts: { logger: Logger }) => express.RequestHandler;
 
 export interface AppDeps {
@@ -40,41 +39,28 @@ export interface AppDeps {
   airCache: MemoryCache<AirSnapshot>;
 }
 
-/** Creates the Express app with all middleware, routes and error handling. */
-export function createApp(deps: AppDeps): express.Express {
-  const { airService, planService, chatService, airProvider, config, logger, airCache } = deps;
-  const app = express();
-
-  applySecurityMiddleware(app);
-  app.use(requestIdMiddleware);
-  app.use(pinoHttp({ logger }));
-  app.use(express.json({ limit: '16kb' }));
-
+/** Creates and configures API rate limiters. */
+function buildLimiters(config: Config) {
   const apiLimiter = rateLimit({
     windowMs: 60 * MS_PER_SECOND,
     max: config.RATE_LIMIT_API_PER_MIN,
     standardHeaders: true,
     legacyHeaders: false,
   });
-
   const llmLimiter = rateLimit({
     windowMs: 60 * MS_PER_SECOND,
     max: config.RATE_LIMIT_LLM_PER_MIN,
     standardHeaders: true,
     legacyHeaders: false,
   });
+  return { apiLimiter, llmLimiter };
+}
 
-  app.use('/api', apiLimiter);
-  app.use('/api/plan', llmLimiter);
-  app.use('/api/chat', llmLimiter);
-
-  const publicDir = join(__dirname, '../../public');
+/** Mounts static file serving for public/ and public/assets/. */
+function mountStaticFiles(app: express.Express, publicDir: string): void {
   app.use(
     '/assets',
-    express.static(join(publicDir, 'assets'), {
-      maxAge: '1y',
-      immutable: true,
-    }),
+    express.static(join(publicDir, 'assets'), { maxAge: '1y', immutable: true }),
   );
   app.use(
     express.static(publicDir, {
@@ -85,6 +71,25 @@ export function createApp(deps: AppDeps): express.Express {
       },
     }),
   );
+}
+
+/** Creates the Express app with all middleware, routes and error handling. */
+export function createApp(deps: AppDeps): express.Express {
+  const { airService, planService, chatService, airProvider, config, logger, airCache } = deps;
+  const app = express();
+
+  applySecurityMiddleware(app);
+  app.use(requestIdMiddleware);
+  app.use(pinoHttp({ logger }));
+  app.use(express.json({ limit: '16kb' }));
+
+  const { apiLimiter, llmLimiter } = buildLimiters(config);
+  app.use('/api', apiLimiter);
+  app.use('/api/plan', llmLimiter);
+  app.use('/api/chat', llmLimiter);
+
+  const publicDir = join(__dirname, '../../public');
+  mountStaticFiles(app, publicDir);
 
   const llmConfigured = !!config.GEMINI_API_KEY;
   app.use(createHealthRouter({ llmConfigured, cacheSize: () => airCache.size() }));
@@ -93,7 +98,6 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(createPlanRouter(planService, logger));
   app.use(createCommuteRouter(logger));
   app.use(createChatRouter(chatService, logger));
-
   app.use(createErrorHandler(logger));
 
   return app;
