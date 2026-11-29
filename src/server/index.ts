@@ -12,6 +12,12 @@ import { MS_PER_SECOND } from '../shared/constants.js';
 import type { AirSnapshot } from '../shared/types.js';
 import type { PlanResponse } from '../shared/types.js';
 
+try {
+  process.loadEnvFile?.();
+} catch {
+  // .env is optional (e.g. in Docker, CI, or Cloud Run)
+}
+
 const config = parseConfig(process.env);
 const logger = createLogger(config);
 const clock = new SystemClock();
@@ -36,7 +42,11 @@ export const app = createApp({ airService, planService, chatService, airProvider
 
 if (process.env['VERCEL'] !== '1') {
   app.listen(config.PORT, () => {
-    logger.info({ port: config.PORT, env: config.NODE_ENV }, 'AirWise server started');
+    const url = `http://localhost:${config.PORT}`;
+    logger.info({ port: config.PORT, env: config.NODE_ENV, url }, 'AirWise server started');
+    if (config.NODE_ENV !== 'production') {
+      process.stdout.write(`\n  ➜  Local: ${url}\n\n`);
+    }
   });
 }
 

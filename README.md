@@ -5,7 +5,7 @@
 ## Reviewer fast-path
 
 ```bash
-Live demo:     Not yet deployed (see Deploy section / scripts/deploy.sh)
+Live demo:     https://airwise-olive.vercel.app/
 Run locally:   npm ci && npm run dev        # works without a Gemini key
 Verify all:    npm run verify               # lint + typecheck + test:cov + build + audit:ci
 Tests:         npm run test:cov | npm run test:a11y | npm run eval
