@@ -1,0 +1,231 @@
+/* AirWise — hand-written CSS, no framework. WCAG 2.2 AA compliant. */
+
+/* ── Custom properties ──────────────────────────────────────────── */
+:root {
+  --color-sev-0: #2d9e49;
+  --color-sev-1: #94c11f;
+  --color-sev-2: #f7a600;
+  --color-sev-3: #e63c2f;
+  --color-sev-4: #8b2fc9;
+  --color-sev-5: #7a1010;
+
+  --color-bg: #ffffff;
+  --color-surface: #f8f9fa;
+  --color-border: #dee2e6;
+  --color-text: #212529;
+  --color-text-muted: #6c757d;
+  --color-link: #0d6efd;
+  --color-focus: #0d6efd;
+  --color-primary: #0d6efd;
+  --color-primary-text: #ffffff;
+  --color-error: #dc3545;
+  --color-error-bg: #fff5f5;
+
+  --radius: 0.5rem;
+  --max-width: 48rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --transition: 200ms ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #121212;
+    --color-surface: #1e1e1e;
+    --color-border: #444;
+    --color-text: #e9ecef;
+    --color-text-muted: #adb5bd;
+    --color-link: #6ea8fe;
+    --color-primary: #3d8ef7;
+    --color-error-bg: #2c1010;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ── Reset & base ───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
+  min-width: 320px;
+}
+
+h1, h2, h3, h4 { line-height: 1.3; }
+a { color: var(--color-link); }
+a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* ── Skip link ──────────────────────────────────────────────────── */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: var(--space-md);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius);
+  z-index: 100;
+  text-decoration: none;
+  font-weight: 600;
+}
+.skip-link:focus { top: var(--space-md); }
+
+/* ── Visually hidden (screen-reader only) ───────────────────────── */
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+/* ── Focus visible ──────────────────────────────────────────────── */
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+
+/* ── Layout ─────────────────────────────────────────────────────── */
+.container { max-width: var(--max-width); margin: 0 auto; padding: 0 var(--space-md); }
+
+/* ── Header ─────────────────────────────────────────────────────── */
+.site-header { background: var(--color-surface); border-bottom: 1px solid var(--color-border); padding: var(--space-md) 0; }
+.site-title { font-size: 1.75rem; font-weight: 700; }
+.site-tagline { color: var(--color-text-muted); font-size: 0.95rem; }
+
+/* ── Nav ────────────────────────────────────────────────────────── */
+.site-nav { background: var(--color-surface); border-bottom: 1px solid var(--color-border); padding: var(--space-sm) 0; }
+.nav-inner { display: flex; flex-wrap: wrap; gap: var(--space-md); align-items: center; }
+.nav-group { display: flex; align-items: center; gap: var(--space-sm); }
+.audience-fieldset { border: none; display: flex; gap: var(--space-md); }
+.audience-fieldset legend { font-weight: 600; margin-right: var(--space-sm); float: left; }
+.audience-fieldset label { display: flex; align-items: center; gap: 0.25rem; cursor: pointer; }
+
+/* ── Cards ──────────────────────────────────────────────────────── */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-lg);
+  margin: var(--space-lg) 0;
+}
+main { padding: var(--space-md) var(--space-md); }
+
+/* ── Buttons ────────────────────────────────────────────────────── */
+button, .btn-primary, .btn-secondary, .btn-ghost {
+  min-height: 44px;
+  min-width: 44px;
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: background var(--transition), color var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-primary { background: var(--color-primary); color: var(--color-primary-text); border-color: var(--color-primary); }
+.btn-primary:hover { filter: brightness(0.9); }
+.btn-secondary { background: transparent; color: var(--color-primary); border-color: var(--color-primary); }
+.btn-ghost { background: transparent; color: var(--color-text-muted); border-color: var(--color-border); }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ── Form fields ────────────────────────────────────────────────── */
+.field-row { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: var(--space-md); }
+.field-row--check { flex-direction: row; align-items: center; gap: var(--space-sm); }
+.field-row label { font-weight: 500; font-size: 0.95rem; }
+input[type="number"], input[type="text"], select, textarea {
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: 1rem;
+  color: var(--color-text);
+  background: var(--color-bg);
+  width: 100%;
+}
+input[type="checkbox"] { min-height: 20px; min-width: 20px; cursor: pointer; }
+fieldset { border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-md); margin-bottom: var(--space-md); }
+legend { font-weight: 700; padding: 0 var(--space-sm); }
+
+/* ── Severity badges ────────────────────────────────────────────── */
+.sev-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.25rem 0.75rem; border-radius: 2rem;
+  font-weight: 700; font-size: 0.95rem;
+  border: 2px solid currentColor;
+}
+.sev-0 { color: var(--color-sev-0); }
+.sev-1 { color: var(--color-sev-1); }
+.sev-2 { color: var(--color-sev-2); }
+.sev-3 { color: var(--color-sev-3); }
+.sev-4 { color: var(--color-sev-4); }
+.sev-5 { color: var(--color-sev-5); }
+
+/* ── Air card ───────────────────────────────────────────────────── */
+.air-card { display: flex; flex-direction: column; gap: var(--space-sm); }
+.air-stat { font-size: 1.1rem; }
+.air-fresh { font-size: 0.85rem; color: var(--color-text-muted); }
+
+/* ── Location picker ────────────────────────────────────────────── */
+.location-picker { position: relative; }
+.location-input { margin-bottom: var(--space-sm); }
+.geo-btn { margin-bottom: var(--space-sm); }
+.location-listbox {
+  position: absolute; z-index: 10; background: var(--color-bg);
+  border: 1px solid var(--color-border); border-radius: var(--radius);
+  list-style: none; max-height: 200px; overflow-y: auto; width: 100%;
+}
+.location-option { padding: var(--space-sm) var(--space-md); cursor: pointer; }
+.location-option:hover, .location-option[aria-selected="true"] { background: var(--color-surface); }
+.location-error { color: var(--color-error); font-size: 0.9rem; min-height: 1.2rem; }
+
+/* ── Plan output ────────────────────────────────────────────────── */
+.plan-headline { font-size: 1.3rem; font-weight: 700; margin-bottom: var(--space-sm); }
+.plan-summary { margin-bottom: var(--space-md); color: var(--color-text-muted); }
+.plan-section { margin: var(--space-lg) 0; }
+.plan-section h3 { margin-bottom: var(--space-md); font-size: 1.1rem; border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-sm); }
+.plan-item { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-md); margin-bottom: var(--space-md); }
+.plan-item h4 { font-size: 1rem; margin-bottom: var(--space-sm); }
+.impact-chip { display: inline-block; font-size: 0.8rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 1rem; padding: 0.15rem 0.6rem; margin-bottom: var(--space-sm); }
+.plan-how { margin: var(--space-sm) 0; }
+.effort-badge { font-size: 0.8rem; color: var(--color-text-muted); }
+.plan-window { font-size: 0.95rem; padding: var(--space-sm) 0; }
+.family-note { padding: var(--space-sm) 0; border-left: 3px solid var(--color-sev-3); padding-left: var(--space-md); margin-bottom: var(--space-sm); }
+.disclaimer { font-size: 0.85rem; color: var(--color-text-muted); padding: var(--space-sm); background: var(--color-surface); border-radius: var(--radius); margin-top: var(--space-sm); }
+
+/* ── Exposure bar ───────────────────────────────────────────────── */
+.exposure-bar-wrap { background: var(--color-border); border-radius: 1rem; height: 1.2rem; overflow: hidden; margin: var(--space-sm) 0; }
+.exposure-bar { height: 100%; background: var(--color-sev-0); border-radius: 1rem; transition: width 0.4s ease; }
+
+/* ── Global error ───────────────────────────────────────────────── */
+.global-error { background: var(--color-error-bg); color: var(--color-error); border: 1px solid var(--color-error); border-radius: var(--radius); padding: var(--space-md); margin: var(--space-md) 0; }
+
+/* ── Chat ───────────────────────────────────────────────────────── */
+#chat-output { min-height: 80px; border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-md); margin-bottom: var(--space-md); }
+#chat-form { display: flex; flex-direction: column; gap: var(--space-sm); }
+
+/* ── Footer ─────────────────────────────────────────────────────── */
+.site-footer { background: var(--color-surface); border-top: 1px solid var(--color-border); padding: var(--space-lg) 0; margin-top: var(--space-xl); font-size: 0.9rem; color: var(--color-text-muted); }
+.site-footer p { margin-bottom: var(--space-sm); }
+.disclaimer-footer { font-style: italic; }
+
+/* ── Forced colors (high-contrast mode) ──────────────────────────── */
+@media (forced-colors: active) {
+  .sev-badge { border: 2px solid ButtonText; }
+  .skip-link { forced-color-adjust: none; }
+}
+
+/* ── Reflow at 320px ────────────────────────────────────────────── */
+@media (max-width: 360px) {
+  .nav-inner { flex-direction: column; align-items: flex-start; }
+  .card { padding: var(--space-md); }
+}
+
+.remember-row { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); }
