@@ -6,6 +6,27 @@ import type { AqiStandard, GeoResult } from '../../shared/types.js';
 
 const DEBOUNCE_MS = 300;
 
+const PRESET_CITIES: GeoResult[] = [
+  { id: 1273294, name: 'Delhi', admin1: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.61, lon: 77.21, timezone: 'Asia/Kolkata' },
+  { id: 1275339, name: 'Mumbai', admin1: 'Maharashtra', country: 'India', countryCode: 'IN', lat: 19.08, lon: 72.88, timezone: 'Asia/Kolkata' },
+  { id: 1277333, name: 'Bengaluru', admin1: 'Karnataka', country: 'India', countryCode: 'IN', lat: 12.97, lon: 77.59, timezone: 'Asia/Kolkata' },
+];
+
+function buildPresetsRow(input: HTMLInputElement, store: Store): HTMLDivElement {
+  const row = createElement('div', { class: 'preset-cities', role: 'group', 'aria-label': 'Quick city presets' });
+  row.append(createElement('span', { class: 'preset-label' }, 'Quick select: '));
+  for (const city of PRESET_CITIES) {
+    const btn = createElement('button', { type: 'button', class: 'btn-ghost preset-btn' }, city.name);
+    btn.addEventListener('click', () => {
+      input.value = `${city.name}, ${city.country}`;
+      store.dispatch({ type: 'SetLocation', payload: city });
+      announce(`Selected ${city.name}, ${city.country}`);
+    });
+    row.append(btn);
+  }
+  return row;
+}
+
 function buildPickerElements(inputId: string, listboxId: string) {
   const wrapper = createElement('div', { class: 'location-picker' });
   const label = createElement('label', { for: inputId }, 'Search for your city');
@@ -212,6 +233,8 @@ function wireStandardAndManual(wrapper: HTMLElement, store: Store): void {
  */
 export function mountLocationPicker(container: HTMLElement, store: Store): void {
   const { wrapper, input, listbox, geoBtn, errorDiv } = buildPickerElements('location-input', 'location-listbox');
+  const presets = buildPresetsRow(input, store);
+  listbox.before(presets);
   container.append(wrapper);
 
   const inputEl = qs<HTMLInputElement>('#location-input', wrapper) ?? input;

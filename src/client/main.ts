@@ -149,6 +149,13 @@ function init(): void {
   wireControls();
   wireButtons();
   wireStateSync();
+
+  // Auto-load a live Delhi winter-smog demo plan on first visit so all features are immediately usable.
+  const defaultLoc = { id: 1273294, name: 'Delhi', admin1: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.61, lon: 77.21, timezone: 'Asia/Kolkata' };
+  store.dispatch({ type: 'SetLocation', payload: defaultLoc });
+  const locInput = qs<HTMLInputElement>('#location-input');
+  if (locInput) locInput.value = 'Delhi, India';
+  void fetchAndSetPlan().catch(() => { /* User can retry or use manual entry */ });
 }
 
 if (document.readyState === 'loading') {

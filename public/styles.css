@@ -170,6 +170,9 @@ legend { font-weight: 700; padding: 0 var(--space-sm); }
 .location-picker { position: relative; }
 .location-input { margin-bottom: var(--space-sm); }
 .geo-btn { margin-bottom: var(--space-sm); }
+.preset-cities { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: var(--space-sm); }
+.preset-label { font-size: 0.9rem; color: var(--color-text-muted); }
+.preset-btn { padding: 0.25rem 0.75rem; font-size: 0.9rem; }
 .location-listbox {
   position: absolute; z-index: 10; background: var(--color-bg);
   border: 1px solid var(--color-border); border-radius: var(--radius);
