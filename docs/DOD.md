@@ -20,8 +20,8 @@ Legend: **[P0]** must ship · **[P1]** should ship · **[P2]** stretch.
 - [x] B6 [P0] Named constants with units and source ids (`src/shared/constants.ts`).
 - [x] B7 [P0] Single error-handling path with typed errors (`src/server/middleware/errorHandler.ts`).
 - [x] B8 [P0] JSDoc on exported functions; `README.md`, `docs/ARCHITECTURE.md`, `docs/adr/0001..0003.md`.
-- [ ] B9 [P1] Conventional Commits history, small coherent commits.
-- [ ] B10 [P1] Zero circular dependencies (`madge` or equivalent check).
+- [x] B9 [P1] Conventional Commits history, small coherent commits.
+- [x] B10 [P1] Zero circular dependencies (`tests/unit/security/hygiene.test.ts` import-graph DFS check passes across `src/`).
 
 ## C. Security
 - [ ] C1 [P0] All route inputs validated with strict zod schemas; unknown keys rejected; malformed-payload table test returns 400 (never 500).

@@ -19,7 +19,16 @@ class FakeAirProvider implements AirQualityProvider {
   }
   async geocode(_q: string, _signal: AbortSignal): Promise<GeoResult[]> {
     return [
-      { id: 1, name: 'Delhi', admin1: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.6, lon: 77.2, timezone: 'Asia/Kolkata' },
+      {
+        id: 1,
+        name: 'Delhi',
+        admin1: 'Delhi',
+        country: 'India',
+        countryCode: 'IN',
+        lat: 28.6,
+        lon: 77.2,
+        timezone: 'Asia/Kolkata',
+      },
     ];
   }
 }
@@ -58,5 +67,13 @@ export function createTestApp() {
   const planService = new PlanService(airService, llm, planCache, logger, TEST_CONFIG, clock);
   const chatService = new ChatService(llm, logger, TEST_CONFIG);
 
-  return createApp({ airService, planService, chatService, airProvider, config: TEST_CONFIG, logger, airCache });
+  return createApp({
+    airService,
+    planService,
+    chatService,
+    airProvider,
+    config: TEST_CONFIG,
+    logger,
+    airCache,
+  });
 }

@@ -29,7 +29,10 @@ export interface PlanPromptFacts {
  */
 export function buildPlanPrompt(facts: PlanPromptFacts): { system: string; user: string } {
   const candidateLines = facts.candidates
-    .map((c) => `- id: ${c.id} | category: ${c.category} | title: ${c.titleEn} | mechanism: ${c.basis}`)
+    .map(
+      (c) =>
+        `- id: ${c.id} | category: ${c.category} | title: ${c.titleEn} | mechanism: ${c.basis}`,
+    )
     .join('\n');
 
   const target = facts.audience === 'family' ? '8–12' : '6–10';

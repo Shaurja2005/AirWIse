@@ -45,7 +45,10 @@ export async function getAir(
 ): Promise<AirResponse> {
   const stdParam = standard ? `&standard=${encodeURIComponent(standard)}` : '';
   const res = await fetch(`${BASE}/api/air?lat=${lat}&lon=${lon}${stdParam}`, { signal });
-  if (!res.ok) throw new Error('Could not fetch air quality data. You can enter a manual PM2.5 or AQI reading instead.');
+  if (!res.ok)
+    throw new Error(
+      'Could not fetch air quality data. You can enter a manual PM2.5 or AQI reading instead.',
+    );
   return (await res.json()) as AirResponse;
 }
 
@@ -115,7 +118,10 @@ export interface CommuteSwapResponse {
 }
 
 /** Computes weekly and seasonal CO2e savings for a commute swap. */
-export async function computeCommute(body: CommuteSwapBody, signal: AbortSignal): Promise<CommuteSwapResponse> {
+export async function computeCommute(
+  body: CommuteSwapBody,
+  signal: AbortSignal,
+): Promise<CommuteSwapResponse> {
   const res = await fetch(`${BASE}/api/impact/commute`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -140,7 +146,10 @@ export interface ExposureResponse {
 }
 
 /** Computes relative exposure reduction for toggled actions. */
-export async function computeExposure(body: ExposureBody, signal: AbortSignal): Promise<ExposureResponse> {
+export async function computeExposure(
+  body: ExposureBody,
+  signal: AbortSignal,
+): Promise<ExposureResponse> {
   const res = await fetch(`${BASE}/api/impact/exposure`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

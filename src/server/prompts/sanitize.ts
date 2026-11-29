@@ -28,7 +28,11 @@ export function sanitize(text: string, maxLength = 500): string {
     .split('\n')
     .map((line) => {
       const lower = line.trimStart().toLowerCase();
-      if (lower.startsWith('system:') || lower.startsWith('assistant:') || lower.startsWith('developer:')) {
+      if (
+        lower.startsWith('system:') ||
+        lower.startsWith('assistant:') ||
+        lower.startsWith('developer:')
+      ) {
         return '[redacted]:' + line.slice(line.indexOf(':') + 1);
       }
       return line;
@@ -36,7 +40,10 @@ export function sanitize(text: string, maxLength = 500): string {
     .join('\n');
 
   // Collapse multiple whitespace runs and trim
-  s = s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  s = s
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
   // Cap length
   if (s.length > maxLength) {

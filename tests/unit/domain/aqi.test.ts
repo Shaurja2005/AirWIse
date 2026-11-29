@@ -1,18 +1,36 @@
 import { describe, it, expect } from 'vitest';
 import {
-  naqiFromPm, usAqiFromPm25, levelFromNaqi, levelFromUsAqi,
-  standardForCountry, whoRatio, severityLabel, severityIcon,
+  naqiFromPm,
+  usAqiFromPm25,
+  levelFromNaqi,
+  levelFromUsAqi,
+  standardForCountry,
+  whoRatio,
+  severityLabel,
+  severityIcon,
 } from '../../../src/server/domain/aqi.js';
 import { ValidationError } from '../../../src/shared/errors.js';
 
 describe('naqiFromPm — NAQI golden values (PM2.5, µg/m³)', () => {
   it.each([
-    [0, 0], [15, 0], [30, 0],     // band 0: 0–30
-    [31, 1], [45, 1], [60, 1],    // band 1: 30–60
-    [61, 2], [75, 2], [90, 2],    // band 2: 60–90
-    [91, 3], [105, 3], [120, 3],  // band 3: 90–120
-    [121, 4], [185, 4], [250, 4], // band 4: 120–250
-    [251, 5], [300, 5], [380, 5], // band 5: 250–380
+    [0, 0],
+    [15, 0],
+    [30, 0], // band 0: 0–30
+    [31, 1],
+    [45, 1],
+    [60, 1], // band 1: 30–60
+    [61, 2],
+    [75, 2],
+    [90, 2], // band 2: 60–90
+    [91, 3],
+    [105, 3],
+    [120, 3], // band 3: 90–120
+    [121, 4],
+    [185, 4],
+    [250, 4], // band 4: 120–250
+    [251, 5],
+    [300, 5],
+    [380, 5], // band 5: 250–380
   ] as [number, number][])('PM2.5=%d → level %d', (pm25, expected) => {
     const { level } = naqiFromPm(pm25, 0);
     expect(level).toBe(expected);
@@ -21,12 +39,23 @@ describe('naqiFromPm — NAQI golden values (PM2.5, µg/m³)', () => {
 
 describe('naqiFromPm — NAQI golden values (PM10, µg/m³)', () => {
   it.each([
-    [0, 0], [25, 0], [50, 0],     // band 0: 0–50
-    [51, 1], [75, 1], [100, 1],   // band 1: 50–100
-    [101, 2], [175, 2], [250, 2], // band 2: 100–250
-    [251, 3], [300, 3], [350, 3], // band 3: 250–350
-    [351, 4], [390, 4], [430, 4], // band 4: 350–430
-    [431, 5], [480, 5],           // band 5: 430–510
+    [0, 0],
+    [25, 0],
+    [50, 0], // band 0: 0–50
+    [51, 1],
+    [75, 1],
+    [100, 1], // band 1: 50–100
+    [101, 2],
+    [175, 2],
+    [250, 2], // band 2: 100–250
+    [251, 3],
+    [300, 3],
+    [350, 3], // band 3: 250–350
+    [351, 4],
+    [390, 4],
+    [430, 4], // band 4: 350–430
+    [431, 5],
+    [480, 5], // band 5: 430–510
   ] as [number, number][])('PM10=%d → level %d', (pm10, expected) => {
     const { level } = naqiFromPm(0, pm10);
     expect(level).toBe(expected);
@@ -42,11 +71,41 @@ describe('usAqiFromPm25', () => {
 });
 
 describe('levelFromNaqi', () => {
-  it.each([[0, 0], [50, 0], [51, 1], [100, 1], [101, 2], [200, 2], [201, 3], [300, 3], [301, 4], [400, 4], [401, 5], [500, 5]] as [number, number][])('NAQI=%d → level %d', (idx, exp) => expect(levelFromNaqi(idx)).toBe(exp));
+  it.each([
+    [0, 0],
+    [50, 0],
+    [51, 1],
+    [100, 1],
+    [101, 2],
+    [200, 2],
+    [201, 3],
+    [300, 3],
+    [301, 4],
+    [400, 4],
+    [401, 5],
+    [500, 5],
+  ] as [number, number][])('NAQI=%d → level %d', (idx, exp) =>
+    expect(levelFromNaqi(idx)).toBe(exp),
+  );
 });
 
 describe('levelFromUsAqi', () => {
-  it.each([[0, 0], [50, 0], [51, 1], [100, 1], [101, 2], [150, 2], [151, 3], [200, 3], [201, 4], [300, 4], [301, 5], [500, 5]] as [number, number][])('US AQI=%d → level %d', (idx, exp) => expect(levelFromUsAqi(idx)).toBe(exp));
+  it.each([
+    [0, 0],
+    [50, 0],
+    [51, 1],
+    [100, 1],
+    [101, 2],
+    [150, 2],
+    [151, 3],
+    [200, 3],
+    [201, 4],
+    [300, 4],
+    [301, 5],
+    [500, 5],
+  ] as [number, number][])('US AQI=%d → level %d', (idx, exp) =>
+    expect(levelFromUsAqi(idx)).toBe(exp),
+  );
 });
 
 describe('standardForCountry', () => {
@@ -87,4 +146,3 @@ describe('assertConcentration (via naqiFromPm)', () => {
     expect(() => naqiFromPm(NaN, 0)).toThrow(ValidationError);
   });
 });
-

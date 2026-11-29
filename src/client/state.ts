@@ -108,7 +108,8 @@ const SIMPLE_FIELD: Partial<Record<Action['type'], keyof AppState>> = {
 
 function reduce(state: AppState, action: Action): AppState {
   if (action.type === 'Reset') return { ...INITIAL_STATE };
-  if (action.type === 'SetPlan') return { ...state, plan: action.payload, loading: false, error: null };
+  if (action.type === 'SetPlan')
+    return { ...state, plan: action.payload, loading: false, error: null };
   if (action.type === 'SetError') return { ...state, error: action.payload, loading: false };
   const field = SIMPLE_FIELD[action.type];
   if (field && 'payload' in action) {

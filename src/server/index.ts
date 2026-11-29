@@ -23,22 +23,42 @@ const logger = createLogger(config);
 const clock = new SystemClock();
 
 const airProvider = new OpenMeteoProvider({ timeoutMs: config.OPEN_METEO_TIMEOUT_MS });
-const airCache = new MemoryCache<AirSnapshot>({ max: config.CACHE_MAX_ENTRIES, ttlMs: config.AIR_CACHE_TTL_S * MS_PER_SECOND, clock });
+const airCache = new MemoryCache<AirSnapshot>({
+  max: config.CACHE_MAX_ENTRIES,
+  ttlMs: config.AIR_CACHE_TTL_S * MS_PER_SECOND,
+  clock,
+});
 
 const llmClient = config.GEMINI_API_KEY
-  ? new GeminiClient({ apiKey: config.GEMINI_API_KEY, model: config.GEMINI_MODEL, timeoutMs: config.GEMINI_TIMEOUT_MS })
+  ? new GeminiClient({
+      apiKey: config.GEMINI_API_KEY,
+      model: config.GEMINI_MODEL,
+      timeoutMs: config.GEMINI_TIMEOUT_MS,
+    })
   : new NullLlmClient();
 
 if (!config.GEMINI_API_KEY) {
   logger.warn('GEMINI_API_KEY not set — using rules-based fallback for all plans');
 }
 
-const planCache = new MemoryCache<PlanResponse>({ max: config.CACHE_MAX_ENTRIES, ttlMs: config.PLAN_CACHE_TTL_S * MS_PER_SECOND, clock });
+const planCache = new MemoryCache<PlanResponse>({
+  max: config.CACHE_MAX_ENTRIES,
+  ttlMs: config.PLAN_CACHE_TTL_S * MS_PER_SECOND,
+  clock,
+});
 const airService = new AirQualityService(airProvider, airCache, logger, clock);
 const planService = new PlanService(airService, llmClient, planCache, logger, config, clock);
 const chatService = new ChatService(llmClient, logger, config);
 
-export const app = createApp({ airService, planService, chatService, airProvider, config, logger, airCache });
+export const app = createApp({
+  airService,
+  planService,
+  chatService,
+  airProvider,
+  config,
+  logger,
+  airCache,
+});
 
 if (process.env['VERCEL'] !== '1') {
   app.listen(config.PORT, () => {

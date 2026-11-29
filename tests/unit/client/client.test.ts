@@ -5,7 +5,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createStore } from '../../../src/client/state.js';
 import { loadProfile, saveProfile, clearStorage } from '../../../src/client/storage.js';
 import { createElement, qs, qsAll, setText, show, hide, setAttr } from '../../../src/client/dom.js';
-import { geocode, getAir, getPlan, sendChat, computeCommute, computeExposure } from '../../../src/client/api.js';
+import {
+  geocode,
+  getAir,
+  getPlan,
+  sendChat,
+  computeCommute,
+  computeExposure,
+} from '../../../src/client/api.js';
 import { mountLocationPicker } from '../../../src/client/components/locationPicker.js';
 import { mountProfileForm } from '../../../src/client/components/profileForm.js';
 import { mountAirCard } from '../../../src/client/components/airCard.js';
@@ -14,7 +21,10 @@ import { mountPlan } from '../../../src/client/components/plan.js';
 import { mountSimulator } from '../../../src/client/components/simulator.js';
 import { mountCommuteCalculator } from '../../../src/client/components/commute.js';
 import { mountChat } from '../../../src/client/components/chat.js';
-import { mountCommunityChecklist, mountMythsCard } from '../../../src/client/components/community.js';
+import {
+  mountCommunityChecklist,
+  mountMythsCard,
+} from '../../../src/client/components/community.js';
 import { mountSources } from '../../../src/client/components/sources.js';
 import { buildFallbackPlan } from '../../../src/server/services/fallbackPlan.js';
 import { DELHI_MODERATE } from '../../fixtures/airSnapshots.js';
@@ -80,17 +90,46 @@ describe('client state, storage & dom helpers', () => {
 describe('client api wrappers', () => {
   it('calls all endpoints and throws friendly errors on !ok', async () => {
     const sig = new AbortController().signal;
-    globalThis.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ results: [] }), { status: 200 })) as typeof fetch;
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ results: [] }), { status: 200 }),
+      ) as typeof fetch;
     expect(await geocode('Delhi', sig)).toEqual([]);
 
-    globalThis.fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })) as typeof fetch;
+    globalThis.fetch = vi
+      .fn()
+      .mockImplementation(
+        async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      ) as typeof fetch;
     await getAir(28.6, 77.2, sig, 'IN_NAQI');
-    await getPlan({ location: { lat: 28.6, lon: 77.2, label: 'Delhi' }, profile: PROFILE_SOLO_COMMUTER, audience: 'family', language: 'en' }, sig);
-    await sendChat({ location: { lat: 28.6, lon: 77.2, label: 'Delhi' }, profile: PROFILE_SOLO_COMMUTER, language: 'en', turns: [{ role: 'user', text: 'hi' }] }, sig);
+    await getPlan(
+      {
+        location: { lat: 28.6, lon: 77.2, label: 'Delhi' },
+        profile: PROFILE_SOLO_COMMUTER,
+        audience: 'family',
+        language: 'en',
+      },
+      sig,
+    );
+    await sendChat(
+      {
+        location: { lat: 28.6, lon: 77.2, label: 'Delhi' },
+        profile: PROFILE_SOLO_COMMUTER,
+        language: 'en',
+        turns: [{ role: 'user', text: 'hi' }],
+      },
+      sig,
+    );
     await computeCommute({ distanceKmOneWay: 10, daysPerWeek: 5, from: 'car', to: 'metro' }, sig);
-    await computeExposure({ profile: PROFILE_SOLO_COMMUTER, pm25: 100, severity: 3, effects: ['purifier'] }, sig);
+    await computeExposure(
+      { profile: PROFILE_SOLO_COMMUTER, pm25: 100, severity: 3, effects: ['purifier'] },
+      sig,
+    );
 
-    globalThis.fetch = vi.fn().mockResolvedValue(new Response('err', { status: 500 })) as typeof fetch;
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(new Response('err', { status: 500 })) as typeof fetch;
     await expect(geocode('Delhi', sig)).rejects.toThrow();
     await expect(getAir(28.6, 77.2, sig)).rejects.toThrow();
   });
@@ -111,13 +150,27 @@ describe('client UI components', () => {
       createElement('div', { id: 'chat-output' }),
       (() => {
         const f = createElement('form', { id: 'chat-form' });
-        f.append(createElement('textarea', { id: 'chat-input' }), createElement('button', { type: 'submit' }, 'Send'));
+        f.append(
+          createElement('textarea', { id: 'chat-input' }),
+          createElement('button', { type: 'submit' }, 'Send'),
+        );
         return f;
       })(),
     );
     const locDiv = createElement('div');
     const profDiv = createElement('div');
-    document.body.append(locDiv, profDiv, airDiv, planDiv, simDiv, commDiv, communityDiv, mythsDiv, sourcesDiv, chatDiv);
+    document.body.append(
+      locDiv,
+      profDiv,
+      airDiv,
+      planDiv,
+      simDiv,
+      commDiv,
+      communityDiv,
+      mythsDiv,
+      sourcesDiv,
+      chatDiv,
+    );
 
     mountLocationPicker(locDiv, store);
     mountProfileForm(profDiv, store);
@@ -133,11 +186,26 @@ describe('client UI components', () => {
 
     const airRes = AirQualityService.toAirResponse(DELHI_MODERATE, 'IN');
     const planRes = buildFallbackPlan({
-      snapshot: DELHI_MODERATE, profile: PROFILE_SOLO_COMMUTER,
-      audience: 'community', language: 'en', standard: 'IN_NAQI', now: new Date('2026-11-30T08:00:00Z'),
+      snapshot: DELHI_MODERATE,
+      profile: PROFILE_SOLO_COMMUTER,
+      audience: 'community',
+      language: 'en',
+      standard: 'IN_NAQI',
+      now: new Date('2026-11-30T08:00:00Z'),
     });
 
-    store.dispatch({ type: 'SetLocation', payload: { id: 1, name: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.6, lon: 77.2, timezone: 'Asia/Kolkata' } });
+    store.dispatch({
+      type: 'SetLocation',
+      payload: {
+        id: 1,
+        name: 'Delhi',
+        country: 'India',
+        countryCode: 'IN',
+        lat: 28.6,
+        lon: 77.2,
+        timezone: 'Asia/Kolkata',
+      },
+    });
     store.dispatch({ type: 'SetAudience', payload: 'community' });
     store.dispatch({ type: 'SetAir', payload: airRes });
     store.dispatch({ type: 'SetPlan', payload: planRes });
@@ -155,11 +223,20 @@ describe('client UI components', () => {
     expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
 
     // Submit commute calculator
-    globalThis.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      perWeekKg: { low: 5, high: 15 }, seasonKg: { low: 60, high: 180 },
-      litresPetrolEquivalent: { low: 2.1, high: 6.3 }, assumptions: [],
-    }), { status: 200 })) as typeof fetch;
-    qs<HTMLFormElement>('#commute-calc-form', commDiv)?.dispatchEvent(new Event('submit', { cancelable: true }));
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          perWeekKg: { low: 5, high: 15 },
+          seasonKg: { low: 60, high: 180 },
+          litresPetrolEquivalent: { low: 2.1, high: 6.3 },
+          assumptions: [],
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+    qs<HTMLFormElement>('#commute-calc-form', commDiv)?.dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
     await new Promise((r) => setTimeout(r, 10));
     expect(commDiv.textContent).toContain('Saves 5.0–15.0 kg');
   });

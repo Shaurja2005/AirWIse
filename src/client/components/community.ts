@@ -34,8 +34,16 @@ const MYTHS: Array<{ myth: string; fact: string }> = [
 export function mountCommunityChecklist(container: HTMLElement, store: Store): void {
   const wrap = createElement('div', { class: 'community-checklist' });
   const actionsRow = createElement('div', { class: 'community-actions no-print' });
-  const printBtn = createElement('button', { type: 'button', class: 'btn-primary' }, 'Print checklist');
-  const copyBtn = createElement('button', { type: 'button', class: 'btn-secondary' }, 'Copy summary');
+  const printBtn = createElement(
+    'button',
+    { type: 'button', class: 'btn-primary' },
+    'Print checklist',
+  );
+  const copyBtn = createElement(
+    'button',
+    { type: 'button', class: 'btn-secondary' },
+    'Copy summary',
+  );
   actionsRow.append(printBtn, copyBtn);
 
   const listWrap = createElement('div', { class: 'checklist-body' });
@@ -56,20 +64,30 @@ export function mountCommunityChecklist(container: HTMLElement, store: Store): v
 
   store.subscribe((state) => {
     const { plan, audience, community } = state;
-    if (!plan || audience !== 'community') { hide(container); return; }
+    if (!plan || audience !== 'community') {
+      hide(container);
+      return;
+    }
     show(container);
     latestText = renderChecklist(listWrap, plan, community);
   });
 }
 
-function renderChecklist(target: HTMLElement, plan: PlanResponse, community: { type: string; size: string }): string {
+function renderChecklist(
+  target: HTMLElement,
+  plan: PlanResponse,
+  community: { type: string; size: string },
+): string {
   target.textContent = '';
   const header = `Community Air-Quality Checklist (${community.type.toUpperCase()}, ${community.size}) — ${plan.snapshot.label} (PM2.5: ${plan.snapshot.current.pm25.toFixed(0)} µg/m³)`;
   target.append(createElement('p', { class: 'checklist-meta' }, header));
 
   const items: PlanItem[] = [
-    ...plan.routine.morning, ...plan.routine.daytime, ...plan.routine.evening,
-    ...plan.indoor, ...plan.sustainable,
+    ...plan.routine.morning,
+    ...plan.routine.daytime,
+    ...plan.routine.evening,
+    ...plan.indoor,
+    ...plan.sustainable,
   ];
   const seen = new Set<string>();
   const ul = createElement('ul', { class: 'checklist-items' });
@@ -94,7 +112,10 @@ function renderChecklist(target: HTMLElement, plan: PlanResponse, community: { t
 export function mountMythsCard(container: HTMLElement): void {
   const list = createElement('dl', { class: 'myths-list' });
   for (const m of MYTHS) {
-    list.append(createElement('dt', {}, `Myth: ${m.myth}`), createElement('dd', {}, `Fact: ${m.fact}`));
+    list.append(
+      createElement('dt', {}, `Myth: ${m.myth}`),
+      createElement('dd', {}, `Fact: ${m.fact}`),
+    );
   }
   container.append(list);
 }

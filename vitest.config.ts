@@ -3,9 +3,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    environmentMatchGlobs: [
-      ['tests/a11y/**', 'jsdom'],
-    ],
     include: ['tests/**/*.test.ts'],
     coverage: {
       provider: 'v8',
@@ -17,6 +14,9 @@ export default defineConfig({
         branches: 80,
         functions: 85,
         statements: 85,
+        'src/server/domain/**/*.ts': {
+          lines: 95,
+        },
       },
     },
   },

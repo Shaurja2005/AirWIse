@@ -93,7 +93,10 @@ export class GeminiClient implements LlmClient {
     return text;
   }
 
-  private async callWithRetry(req: LlmRequest, config: GenerateContentConfig): Promise<{ text?: string }> {
+  private async callWithRetry(
+    req: LlmRequest,
+    config: GenerateContentConfig,
+  ): Promise<{ text?: string }> {
     const run = () =>
       this.generate({
         model: this.model,
@@ -120,7 +123,11 @@ export class GeminiClient implements LlmClient {
     return Promise.race([
       fn(),
       new Promise<never>((_, reject) => {
-        race.addEventListener('abort', () => reject(new LlmError('timeout', 'Gemini request timed out.')), { once: true });
+        race.addEventListener(
+          'abort',
+          () => reject(new LlmError('timeout', 'Gemini request timed out.')),
+          { once: true },
+        );
       }),
     ]);
   }
@@ -161,7 +168,11 @@ export class NullLlmClient implements LlmClient {
  * Creates either a real GeminiClient or a NullLlmClient depending on whether a key is configured.
  * @param opts - Config options.
  */
-export function createLlmClient(opts: { apiKey: string; model: string; timeoutMs: number }): LlmClient {
+export function createLlmClient(opts: {
+  apiKey: string;
+  model: string;
+  timeoutMs: number;
+}): LlmClient {
   if (!opts.apiKey) return new NullLlmClient();
   return new GeminiClient(opts);
 }

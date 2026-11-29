@@ -61,12 +61,12 @@ flowchart LR
 
 | Area | Result | Command |
 |---|---|---|
-| Tests | **178 passing** across 15 test files | `npm test` |
-| Coverage | **87.51%** lines / **82.07%** branches / **92.03%** functions (`server/domain`: **98.36%** lines) | `npm run test:cov` |
+| Tests | **179 passing** across 15 test files (incl. zero circular deps & static hygiene checks) | `npm test` |
+| Coverage | **87.04%** lines / **82.34%** branches / **89.86%** functions (`server/domain`: **97.62%** lines) | `npm run test:cov` |
 | Accessibility | `axe-core`: **0 violations**; light & dark severity tokens ≥ 4.5:1 contrast; XSS-as-text verified | `npm run test:a11y` |
 | Prompt eval | **12/12** offline scenarios passed (`docs/EVAL_RESULTS.md`) | `npm run eval` |
-| Security | Helmet CSP (no `unsafe-inline`), strict zod, rate limits, 12-item injection corpus, **0** prod high/critical vulns | `npm run verify` |
-| Efficiency | Client JS **11.9 KB gzip** (≤ 60 KB budget); CSS **2.9 KB gzip** (≤ 15 KB budget) | `npm run build` |
+| Code quality & security | Prettier + ESLint 0 warnings (≤40 lines/fn, ≤300 lines/file, complexity ≤10), strict zod, **0** prod vulns | `npm run format:check && npm run verify` |
+| Efficiency | Client JS **12.5 KB gzip** (≤ 60 KB budget); CSS **3.0 KB gzip** (≤ 15 KB budget) | `npm run build` |
 
 ## Run locally
 

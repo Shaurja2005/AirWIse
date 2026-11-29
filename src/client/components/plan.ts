@@ -4,7 +4,12 @@ import type { Store } from '../state.js';
 import type { PlanItem, PlanResponse, SeverityLevel } from '../../shared/types.js';
 
 const SEV_LABELS: Record<SeverityLevel, string> = {
-  0: 'Good', 1: 'Satisfactory', 2: 'Moderate', 3: 'Poor', 4: 'Very Poor', 5: 'Severe',
+  0: 'Good',
+  1: 'Satisfactory',
+  2: 'Moderate',
+  3: 'Poor',
+  4: 'Very Poor',
+  5: 'Severe',
 };
 
 const GROUP_NAMES: Record<string, string> = {
@@ -17,43 +22,57 @@ const GROUP_NAMES: Record<string, string> = {
 };
 
 function renderPlanHeader(section: HTMLElement, plan: PlanResponse): void {
-  const srcBanner = createElement('div', {
-    class: plan.source === 'ai' ? 'source-banner source-banner--ai' : 'source-banner source-banner--fallback',
-  });
-  setText(
-    srcBanner,
+  const banner = createElement(
+    'div',
+    {
+      class:
+        plan.source === 'ai'
+          ? 'source-banner source-banner--ai'
+          : 'source-banner source-banner--fallback',
+    },
     plan.source === 'ai'
       ? 'AI-personalised wording (all numbers computed by verified code)'
       : 'Basic plan (AI is unavailable). The numbers and safety steps below are still checked.',
   );
-  section.append(srcBanner);
-
-  const h3 = createElement('h3', { class: 'plan-headline' });
-  setText(h3, plan.headline);
-  section.append(h3);
-
-  const summary = createElement('p', { class: 'plan-summary' });
-  setText(summary, plan.situationSummary);
-  section.append(summary);
 
   const badge = createElement('div', { class: `sev-badge sev-${plan.snapshot.level}` });
   setText(badge, `${SEV_LABELS[plan.snapshot.level as SeverityLevel]} — ${plan.snapshot.label}`);
-  section.append(badge);
+  section.append(
+    banner,
+    createElement('h3', { class: 'plan-headline' }, plan.headline),
+    createElement('p', { class: 'plan-summary' }, plan.situationSummary),
+    badge,
+  );
+  appendWindowRows(section, plan);
+}
 
+function appendWindowRows(section: HTMLElement, plan: PlanResponse): void {
   if (plan.windows.cleanest) {
-    const w = createElement('p', { class: 'plan-window' });
-    setText(w, `Cleanest window: ${formatTime(plan.windows.cleanest.start)}–${formatTime(plan.windows.cleanest.end)} (avg PM2.5: ${plan.windows.cleanest.meanPm25.toFixed(0)} µg/m³)`);
-    section.append(w);
+    section.append(
+      createElement(
+        'p',
+        { class: 'plan-window' },
+        `Cleanest window: ${formatTime(plan.windows.cleanest.start)}–${formatTime(plan.windows.cleanest.end)} (avg PM2.5: ${plan.windows.cleanest.meanPm25.toFixed(0)} µg/m³)`,
+      ),
+    );
   }
   if (plan.windows.worst) {
-    const w = createElement('p', { class: 'plan-window' });
-    setText(w, `Worst window: ${formatTime(plan.windows.worst.start)}–${formatTime(plan.windows.worst.end)} (avg PM2.5: ${plan.windows.worst.meanPm25.toFixed(0)} µg/m³)`);
-    section.append(w);
+    section.append(
+      createElement(
+        'p',
+        { class: 'plan-window' },
+        `Worst window: ${formatTime(plan.windows.worst.start)}–${formatTime(plan.windows.worst.end)} (avg PM2.5: ${plan.windows.worst.meanPm25.toFixed(0)} µg/m³)`,
+      ),
+    );
   }
   if (plan.windows.exerciseBest) {
-    const w = createElement('p', { class: 'plan-window' });
-    setText(w, `Best for outdoor exercise (06:00–20:00): ${formatTime(plan.windows.exerciseBest.start)}–${formatTime(plan.windows.exerciseBest.end)}`);
-    section.append(w);
+    section.append(
+      createElement(
+        'p',
+        { class: 'plan-window' },
+        `Best for outdoor exercise (06:00–20:00): ${formatTime(plan.windows.exerciseBest.start)}–${formatTime(plan.windows.exerciseBest.end)}`,
+      ),
+    );
   }
 }
 
@@ -64,7 +83,11 @@ function renderRiskSection(section: HTMLElement, plan: PlanResponse): void {
   for (const g of plan.risk.groups) {
     const li = createElement('li', { class: 'risk-row' });
     const name = createElement('span', {}, GROUP_NAMES[g.group] ?? g.group);
-    const pill = createElement('span', { class: `sev-badge sev-${g.level}` }, `Level ${g.level}: ${g.label}`);
+    const pill = createElement(
+      'span',
+      { class: `sev-badge sev-${g.level}` },
+      `Level ${g.level}: ${g.label}`,
+    );
     li.append(name, pill);
     list.append(li);
   }
@@ -78,8 +101,10 @@ function renderPlanBody(section: HTMLElement, plan: PlanResponse): void {
   section.append(buildRoutineSection('Daytime actions', plan.routine.daytime));
   section.append(buildRoutineSection('Evening routine', plan.routine.evening));
 
-  if (plan.indoor.length > 0) section.append(buildItemSection('Indoor air quality hacks', plan.indoor));
-  if (plan.sustainable.length > 0) section.append(buildItemSection('Sustainable alternatives', plan.sustainable));
+  if (plan.indoor.length > 0)
+    section.append(buildItemSection('Indoor air quality hacks', plan.indoor));
+  if (plan.sustainable.length > 0)
+    section.append(buildItemSection('Sustainable alternatives', plan.sustainable));
 
   if (plan.familyNotes.length > 0) {
     const notesSection = createElement('section', { class: 'plan-section' });
@@ -92,7 +117,10 @@ function renderPlanBody(section: HTMLElement, plan: PlanResponse): void {
 
   if (plan.communityNote) {
     const commSec = createElement('section', { class: 'plan-section' });
-    commSec.append(createElement('h3', {}, 'Community note'), createElement('p', { class: 'family-note' }, plan.communityNote));
+    commSec.append(
+      createElement('h3', {}, 'Community note'),
+      createElement('p', { class: 'family-note' }, plan.communityNote),
+    );
     section.append(commSec);
   }
 
@@ -107,14 +135,21 @@ function renderPlanBody(section: HTMLElement, plan: PlanResponse): void {
  * @param store - App store; subscribes to plan state.
  */
 export function mountPlan(container: HTMLElement, store: Store): void {
-  const section = createElement('div', { class: 'plan-output', role: 'region', 'aria-label': 'Your action plan' });
+  const section = createElement('div', {
+    class: 'plan-output',
+    role: 'region',
+    'aria-label': 'Your action plan',
+  });
   container.append(section);
 
   store.subscribe((state) => {
     const { plan } = state;
     setAttr(container, 'aria-busy', state.loading ? 'true' : 'false');
     section.textContent = '';
-    if (!plan) { hide(section); return; }
+    if (!plan) {
+      hide(section);
+      return;
+    }
     show(section);
     setAttr(section, 'lang', plan.language);
     renderPlanHeader(section, plan);
@@ -126,7 +161,9 @@ function buildRoutineSection(title: string, items: PlanItem[]): HTMLElement {
   const sec = createElement('section', { class: 'plan-section' });
   sec.append(createElement('h3', {}, title));
   if (items.length === 0) {
-    sec.append(createElement('p', { class: 'plan-empty' }, 'No specific actions for this time of day.'));
+    sec.append(
+      createElement('p', { class: 'plan-empty' }, 'No specific actions for this time of day.'),
+    );
     return sec;
   }
   for (const item of items) sec.append(buildPlanItem(item));
@@ -147,16 +184,25 @@ function buildPlanItem(item: PlanItem): HTMLElement {
   const chip = createElement('span', { class: `impact-chip impact-${item.impact.kind}` });
   const chipText = item.impact.rangePct
     ? `${item.impact.reduces}: ${item.impact.rangePct.low}–${item.impact.rangePct.high}% (${item.impact.confidence} confidence)`
-    : item.impact.computedText ?? `${item.impact.reduces} — qualitative (${item.impact.confidence} confidence)`;
+    : (item.impact.computedText ??
+      `${item.impact.reduces} — qualitative (${item.impact.confidence} confidence)`);
   setText(chip, chipText);
 
   const how = createElement('p', { class: 'plan-how' }, item.how);
   const details = createElement('details');
   details.append(createElement('summary', {}, 'Why this helps'), createElement('p', {}, item.why));
-  const srcLink = createElement('a', { href: '#sources-section', class: 'source-ref' }, `Sources: ${item.sourceIds.join(', ')}`);
+  const srcLink = createElement(
+    'a',
+    { href: '#sources-section', class: 'source-ref' },
+    `Sources: ${item.sourceIds.join(', ')}`,
+  );
   details.append(srcLink);
 
-  const effort = createElement('span', { class: `effort-badge effort-${item.effort}` }, `Effort: ${item.effort} · Budget: ${item.budgetTier}`);
+  const effort = createElement(
+    'span',
+    { class: `effort-badge effort-${item.effort}` },
+    `Effort: ${item.effort} · Budget: ${item.budgetTier}`,
+  );
   article.append(chip, how, details, effort);
   return article;
 }

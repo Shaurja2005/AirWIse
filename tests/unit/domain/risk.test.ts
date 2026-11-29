@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { assessRisk, personalLevel } from '../../../src/server/domain/risk.js';
 import type { SeverityLevel } from '../../../src/shared/types.js';
-import { PROFILE_SOLO_COMMUTER, PROFILE_FAMILY_WITH_CHILDREN, PROFILE_RESPIRATORY } from '../../fixtures/profiles.js';
+import {
+  PROFILE_SOLO_COMMUTER,
+  PROFILE_FAMILY_WITH_CHILDREN,
+  PROFILE_RESPIRATORY,
+} from '../../fixtures/profiles.js';
 
 describe('personalLevel', () => {
   it('no shift: level stays the same', () => {

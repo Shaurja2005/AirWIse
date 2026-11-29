@@ -3,7 +3,10 @@ import { computeCommuteSwap } from '../../../src/server/domain/emissions.js';
 import type { CommuteSwapInput } from '../../../src/server/domain/emissions.js';
 
 const CAR_TO_METRO: CommuteSwapInput = {
-  distanceKmOneWay: 10, daysPerWeek: 5, from: 'car', to: 'metro',
+  distanceKmOneWay: 10,
+  daysPerWeek: 5,
+  from: 'car',
+  to: 'metro',
 };
 
 describe('computeCommuteSwap', () => {

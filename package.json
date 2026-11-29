@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.json && node scripts/build-client.mjs",
     "start": "node dist/server/index.js",
     "lint": "eslint . --max-warnings 0",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"api/**/*.ts\"",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",

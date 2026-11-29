@@ -47,7 +47,8 @@ export class AirQualityService {
     overrideStandard?: AqiStandard,
     now?: Date,
   ): AirResponse {
-    const standard = overrideStandard ?? standardForCountry(countryCode ?? snapshot.location.countryCode);
+    const standard =
+      overrideStandard ?? standardForCountry(countryCode ?? snapshot.location.countryCode);
     const summary = summarise(snapshot, standard, now);
     return {
       location: {
@@ -63,6 +64,11 @@ export class AirQualityService {
 
   /** Returns `toAirResponse` using the injected service clock. */
   enrich(snapshot: AirSnapshot, countryCode?: string, overrideStandard?: AqiStandard): AirResponse {
-    return AirQualityService.toAirResponse(snapshot, countryCode, overrideStandard, this.clock?.now());
+    return AirQualityService.toAirResponse(
+      snapshot,
+      countryCode,
+      overrideStandard,
+      this.clock?.now(),
+    );
   }
 }

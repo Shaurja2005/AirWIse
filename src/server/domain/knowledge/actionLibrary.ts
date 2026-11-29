@@ -92,10 +92,7 @@ export function filterActions(input: FilterInput): ActionDef[] {
  * @param candidates - Filtered action definitions.
  * @param severity - Current severity level.
  */
-export function buildFallbackActionIds(
-  candidates: ActionDef[],
-  severity: SeverityLevel,
-): string[] {
+export function buildFallbackActionIds(candidates: ActionDef[], severity: SeverityLevel): string[] {
   const target = severity >= 3 ? 12 : severity >= 1 ? 10 : 8;
   return candidates.slice(0, target).map((a) => a.id);
 }
@@ -115,7 +112,9 @@ function ensureMustHaves(
   if (!candidates.some((a) => a.id === 'in-window-timing')) {
     injectIfBudget('in-window-timing', candidates, eligible, seen, userRank, max);
   }
-  const hasPurifier = candidates.some((a) => a.id === 'in-hepa-purifier' || a.id === 'in-diy-box-fan-filter');
+  const hasPurifier = candidates.some(
+    (a) => a.id === 'in-hepa-purifier' || a.id === 'in-diy-box-fan-filter',
+  );
   if (!hasPurifier) {
     if (!injectIfBudget('in-hepa-purifier', candidates, eligible, seen, userRank, max)) {
       injectIfBudget('in-diy-box-fan-filter', candidates, eligible, seen, userRank, max);

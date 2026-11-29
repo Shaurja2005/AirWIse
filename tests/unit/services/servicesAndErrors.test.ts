@@ -43,8 +43,18 @@ describe('PlanService AI path, guardrails & caching', () => {
         situationSummary: 'PM2.5 is very high.',
         priorityActionIds: ['ex-n95-outdoors'],
         items: [
-          { actionId: 'ex-n95-outdoors', personalisedWhy: 'Reduces PM2.5 by 99% guaranteed!', howTo: 'Wear N95.', timing: 'morning' },
-          { actionId: 'invented-fake-action', personalisedWhy: 'Fake', howTo: 'Fake', timing: 'daytime' },
+          {
+            actionId: 'ex-n95-outdoors',
+            personalisedWhy: 'Reduces PM2.5 by 99% guaranteed!',
+            howTo: 'Wear N95.',
+            timing: 'morning',
+          },
+          {
+            actionId: 'invented-fake-action',
+            personalisedWhy: 'Fake',
+            howTo: 'Fake',
+            timing: 'daytime',
+          },
         ],
         familyNotes: [],
         communityNote: null,
@@ -52,7 +62,14 @@ describe('PlanService AI path, guardrails & caching', () => {
       generateText: vi.fn(),
     };
     const cache = new MemoryCache<PlanResponse>({ max: 10, ttlMs: 60_000, clock: fixedClock });
-    const svc = new PlanService(makeAirService(), llm, cache, logger, { GEMINI_MAX_OUTPUT_TOKENS: 1200 }, fixedClock);
+    const svc = new PlanService(
+      makeAirService(),
+      llm,
+      cache,
+      logger,
+      { GEMINI_MAX_OUTPUT_TOKENS: 1200 },
+      fixedClock,
+    );
 
     const plan = await svc.generatePlan(BASE_REQ);
     expect(plan.source).toBe('ai');
@@ -76,7 +93,14 @@ describe('PlanService AI path, guardrails & caching', () => {
       generateText: vi.fn(),
     };
     const cache = new MemoryCache<PlanResponse>({ max: 10, ttlMs: 60_000, clock: fixedClock });
-    const svc = new PlanService(makeAirService(), llm, cache, logger, { GEMINI_MAX_OUTPUT_TOKENS: 1200 }, fixedClock);
+    const svc = new PlanService(
+      makeAirService(),
+      llm,
+      cache,
+      logger,
+      { GEMINI_MAX_OUTPUT_TOKENS: 1200 },
+      fixedClock,
+    );
 
     const plan = await svc.generatePlan({
       ...BASE_REQ,
@@ -110,7 +134,10 @@ describe('ChatService guardrails & injection corpus', () => {
 
   it('trims > 6 turns and truncates replies over 150 words', async () => {
     const longReply = Array.from({ length: 180 }, (_, i) => `word${i}`).join(' ');
-    const llm: LlmClient = { generateJson: vi.fn(), generateText: vi.fn().mockResolvedValue(longReply) };
+    const llm: LlmClient = {
+      generateJson: vi.fn(),
+      generateText: vi.fn().mockResolvedValue(longReply),
+    };
     const svc = new ChatService(llm, logger, { GEMINI_MAX_OUTPUT_TOKENS: 500 });
     const turns = Array.from({ length: 8 }, (_, i) => ({
       role: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
@@ -118,7 +145,12 @@ describe('ChatService guardrails & injection corpus', () => {
     }));
     turns.push({ role: 'user', text: 'Should I run outside?' });
 
-    const res = await svc.chat({ language: 'en', contextSummary: 'Delhi', planActionTitles: [], turns });
+    const res = await svc.chat({
+      language: 'en',
+      contextSummary: 'Delhi',
+      planActionTitles: [],
+      turns,
+    });
     expect(res.source).toBe('ai');
     expect(res.reply.split(/\s+/).length).toBeLessThanOrEqual(151);
   });
@@ -133,7 +165,9 @@ describe('createErrorHandler', () => {
       const r = z.object({ a: z.number() }).safeParse({ a: 'x' });
       if (!r.success) next(r.error);
     });
-    app.get('/boom', () => { throw new Error('secret database password'); });
+    app.get('/boom', () => {
+      throw new Error('secret database password');
+    });
     app.use(createErrorHandler(logger));
 
     const r1 = await supertest(app).get('/rate');

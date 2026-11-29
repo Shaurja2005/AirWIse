@@ -11,7 +11,10 @@ export function profileHash(profile: Profile): string {
   const keys = Object.keys(profile).sort();
   const stable: Record<string, unknown> = {};
   for (const key of keys) stable[key] = profile[key as keyof Profile];
-  return createHash('sha256').update(JSON.stringify(stable)).digest('hex').slice(0, PROFILE_HASH_HEX_CHARS);
+  return createHash('sha256')
+    .update(JSON.stringify(stable))
+    .digest('hex')
+    .slice(0, PROFILE_HASH_HEX_CHARS);
 }
 
 /**

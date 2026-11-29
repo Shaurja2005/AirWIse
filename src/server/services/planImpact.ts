@@ -1,6 +1,10 @@
 /** Shared plan-item impact formatting helpers (code owns all numbers). */
 
-import { computeCommuteSwap, computeIdlingAvoided, type EmissionMode } from '../domain/emissions.js';
+import {
+  computeCommuteSwap,
+  computeIdlingAvoided,
+  type EmissionMode,
+} from '../domain/emissions.js';
 import type { ActionDef } from '../domain/knowledge/actionLibrary.js';
 import type { PlanItemImpact, Profile, Windows } from '../../shared/types.js';
 import { DEFAULT_SEASON_WEEKS } from '../../shared/constants.js';
@@ -12,7 +16,11 @@ import { DEFAULT_SEASON_WEEKS } from '../../shared/constants.js';
  * @param profile - Household and lifestyle profile.
  * @param windows - Forecast windows (when available).
  */
-export function buildItemImpact(def: ActionDef, profile: Profile, windows?: Windows): PlanItemImpact {
+export function buildItemImpact(
+  def: ActionDef,
+  profile: Profile,
+  windows?: Windows,
+): PlanItemImpact {
   const computedText = formatComputedText(def, profile, windows);
   return {
     kind: def.impact.kind,
@@ -25,7 +33,11 @@ export function buildItemImpact(def: ActionDef, profile: Profile, windows?: Wind
   };
 }
 
-function formatComputedText(def: ActionDef, profile: Profile, windows?: Windows): string | undefined {
+function formatComputedText(
+  def: ActionDef,
+  profile: Profile,
+  windows?: Windows,
+): string | undefined {
   const mode = def.impact.computed;
   if (!mode) return undefined;
   if (mode === 'commute-swap') return formatSwap(profile, 'metro');

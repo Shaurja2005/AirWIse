@@ -22,10 +22,20 @@ beforeAll(() => {
 const VALID_PLAN_BODY = {
   location: { lat: 28.6, lon: 77.2, label: 'Delhi', countryCode: 'IN', timezone: 'Asia/Kolkata' },
   profile: {
-    children0to12: 1, teens13to17: 0, olderAdults: 0, pregnancy: false,
-    respiratoryOrCardiac: false, commuteMode: 'car', commuteKmOneWay: 10,
-    commuteDaysPerWeek: 5, outdoorExerciseMinutes: 30, cookingFuel: 'lpg',
-    heating: 'none', homeType: 'apartment', hasPurifier: false, budget: 'low',
+    children0to12: 1,
+    teens13to17: 0,
+    olderAdults: 0,
+    pregnancy: false,
+    respiratoryOrCardiac: false,
+    commuteMode: 'car',
+    commuteKmOneWay: 10,
+    commuteDaysPerWeek: 5,
+    outdoorExerciseMinutes: 30,
+    cookingFuel: 'lpg',
+    heating: 'none',
+    homeType: 'apartment',
+    hasPurifier: false,
+    budget: 'low',
   },
   audience: 'family',
   language: 'en',
@@ -74,20 +84,41 @@ describe('GET /api/air', () => {
     const airProvider = { geocode: vi.fn().mockResolvedValue([]), fetchSnapshot };
     const airCache = new MemoryCache<AirSnapshot>({ max: 10, ttlMs: 60_000, clock });
     const cfg = {
-      NODE_ENV: 'test' as const, PORT: 0, LOG_LEVEL: 'warn' as const, GEMINI_API_KEY: '',
-      GEMINI_MODEL: 'gemini-3.8-flash', GEMINI_TIMEOUT_MS: 5000, GEMINI_MAX_OUTPUT_TOKENS: 512,
-      OPEN_METEO_TIMEOUT_MS: 5000, AIR_CACHE_TTL_S: 60, PLAN_CACHE_TTL_S: 60,
-      CACHE_MAX_ENTRIES: 10, RATE_LIMIT_API_PER_MIN: 100, RATE_LIMIT_LLM_PER_MIN: 100,
+      NODE_ENV: 'test' as const,
+      PORT: 0,
+      LOG_LEVEL: 'warn' as const,
+      GEMINI_API_KEY: '',
+      GEMINI_MODEL: 'gemini-3.8-flash',
+      GEMINI_TIMEOUT_MS: 5000,
+      GEMINI_MAX_OUTPUT_TOKENS: 512,
+      OPEN_METEO_TIMEOUT_MS: 5000,
+      AIR_CACHE_TTL_S: 60,
+      PLAN_CACHE_TTL_S: 60,
+      CACHE_MAX_ENTRIES: 10,
+      RATE_LIMIT_API_PER_MIN: 100,
+      RATE_LIMIT_LLM_PER_MIN: 100,
     };
     const airService = new AirQualityService(airProvider, airCache, logger, clock);
     const localApp = createApp({
       airService,
-      planService: new PlanService(airService, new NullLlmClient(), new MemoryCache({ max: 10, ttlMs: 60_000, clock }), logger, cfg, clock),
+      planService: new PlanService(
+        airService,
+        new NullLlmClient(),
+        new MemoryCache({ max: 10, ttlMs: 60_000, clock }),
+        logger,
+        cfg,
+        clock,
+      ),
       chatService: new ChatService(new NullLlmClient(), logger, cfg),
-      airProvider, config: cfg, logger, airCache,
+      airProvider,
+      config: cfg,
+      logger,
+      airCache,
     });
 
-    const responses = await Promise.all(Array.from({ length: 5 }, () => supertest(localApp).get('/api/air?lat=28.6&lon=77.2')));
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () => supertest(localApp).get('/api/air?lat=28.6&lon=77.2')),
+    );
     expect(responses.every((r) => r.status === 200)).toBe(true);
     expect(fetchSnapshot).toHaveBeenCalledTimes(1);
   });
@@ -95,20 +126,34 @@ describe('GET /api/air', () => {
 
 describe('POST /api/plan', () => {
   it('valid body → 200 with headline, routine, budget=low respected, and N95 at high severity', async () => {
-    const res = await supertest(app).post('/api/plan').send({ ...VALID_PLAN_BODY, manualReading: { pm25: 260 } });
+    const res = await supertest(app)
+      .post('/api/plan')
+      .send({ ...VALID_PLAN_BODY, manualReading: { pm25: 260 } });
     expect(res.status).toBe(200);
     expect(res.body.source).toBe('rules-fallback');
-    const allItems = [...res.body.routine.morning, ...res.body.routine.daytime, ...res.body.routine.evening];
-    expect(allItems.every((i: { budgetTier: string }) => i.budgetTier === 'free' || i.budgetTier === 'low')).toBe(true);
+    const allItems = [
+      ...res.body.routine.morning,
+      ...res.body.routine.daytime,
+      ...res.body.routine.evening,
+    ];
+    expect(
+      allItems.every(
+        (i: { budgetTier: string }) => i.budgetTier === 'free' || i.budgetTier === 'low',
+      ),
+    ).toBe(true);
     expect(allItems.some((i: { actionId: string }) => i.actionId === 'ex-n95-outdoors')).toBe(true);
   });
 
   it('supports Hindi and Telugu fallback plans', async () => {
-    const hiRes = await supertest(app).post('/api/plan').send({ ...VALID_PLAN_BODY, language: 'hi' });
+    const hiRes = await supertest(app)
+      .post('/api/plan')
+      .send({ ...VALID_PLAN_BODY, language: 'hi' });
     expect(hiRes.status).toBe(200);
     expect(hiRes.body.language).toBe('hi');
 
-    const teRes = await supertest(app).post('/api/plan').send({ ...VALID_PLAN_BODY, language: 'te' });
+    const teRes = await supertest(app)
+      .post('/api/plan')
+      .send({ ...VALID_PLAN_BODY, language: 'te' });
     expect(teRes.status).toBe(200);
     expect(teRes.body.language).toBe('te');
   });
@@ -135,24 +180,36 @@ describe('POST /api/chat & /api/impact/*', () => {
       language: 'en',
       planActionTitles: ['Stay indoors'],
     };
-    const r1 = await supertest(app).post('/api/chat').send({ ...base, turns: [{ role: 'user', text: 'Is it safe outside?' }] });
+    const r1 = await supertest(app)
+      .post('/api/chat')
+      .send({ ...base, turns: [{ role: 'user', text: 'Is it safe outside?' }] });
     expect(r1.status).toBe(200);
 
-    const rMed = await supertest(app).post('/api/chat').send({ ...base, turns: [{ role: 'user', text: 'Diagnose my asthma dosage in mg' }] });
+    const rMed = await supertest(app)
+      .post('/api/chat')
+      .send({ ...base, turns: [{ role: 'user', text: 'Diagnose my asthma dosage in mg' }] });
     expect(rMed.status).toBe(200);
     expect(rMed.body.reply).toContain('medical advice');
   });
 
   it('commute and exposure routes compute deterministic results', async () => {
     const rComm = await supertest(app).post('/api/impact/commute').send({
-      distanceKmOneWay: 10, daysPerWeek: 5, from: 'car', to: 'metro',
+      distanceKmOneWay: 10,
+      daysPerWeek: 5,
+      from: 'car',
+      to: 'metro',
     });
     expect(rComm.status).toBe(200);
     expect(rComm.body.perWeekKg.high).toBeGreaterThan(0);
 
-    const rExp = await supertest(app).post('/api/impact/exposure').send({
-      profile: VALID_PLAN_BODY.profile, pm25: DELHI_SEVERE.current.pm25, severity: 5, effects: ['purifier'],
-    });
+    const rExp = await supertest(app)
+      .post('/api/impact/exposure')
+      .send({
+        profile: VALID_PLAN_BODY.profile,
+        pm25: DELHI_SEVERE.current.pm25,
+        severity: 5,
+        effects: ['purifier'],
+      });
     expect(rExp.status).toBe(200);
     expect(rExp.body.reductionPct.mid).toBeGreaterThan(0);
   });
@@ -177,20 +234,42 @@ describe('Security headers, body limit & rate limiting', () => {
 
     const logger = pino({ level: 'silent' });
     const clock = new SystemClock();
-    const airProvider = { geocode: vi.fn().mockResolvedValue([]), fetchSnapshot: vi.fn().mockResolvedValue(DELHI_MODERATE) };
+    const airProvider = {
+      geocode: vi.fn().mockResolvedValue([]),
+      fetchSnapshot: vi.fn().mockResolvedValue(DELHI_MODERATE),
+    };
     const airCache = new MemoryCache<AirSnapshot>({ max: 10, ttlMs: 60_000, clock });
     const cfg = {
-      NODE_ENV: 'test' as const, PORT: 0, LOG_LEVEL: 'warn' as const, GEMINI_API_KEY: '',
-      GEMINI_MODEL: 'gemini-3.8-flash', GEMINI_TIMEOUT_MS: 5000, GEMINI_MAX_OUTPUT_TOKENS: 512,
-      OPEN_METEO_TIMEOUT_MS: 5000, AIR_CACHE_TTL_S: 60, PLAN_CACHE_TTL_S: 60,
-      CACHE_MAX_ENTRIES: 10, RATE_LIMIT_API_PER_MIN: 2, RATE_LIMIT_LLM_PER_MIN: 1,
+      NODE_ENV: 'test' as const,
+      PORT: 0,
+      LOG_LEVEL: 'warn' as const,
+      GEMINI_API_KEY: '',
+      GEMINI_MODEL: 'gemini-3.8-flash',
+      GEMINI_TIMEOUT_MS: 5000,
+      GEMINI_MAX_OUTPUT_TOKENS: 512,
+      OPEN_METEO_TIMEOUT_MS: 5000,
+      AIR_CACHE_TTL_S: 60,
+      PLAN_CACHE_TTL_S: 60,
+      CACHE_MAX_ENTRIES: 10,
+      RATE_LIMIT_API_PER_MIN: 2,
+      RATE_LIMIT_LLM_PER_MIN: 1,
     };
     const airService = new AirQualityService(airProvider, airCache, logger, clock);
     const limitedApp = createApp({
       airService,
-      planService: new PlanService(airService, new NullLlmClient(), new MemoryCache({ max: 10, ttlMs: 60_000, clock }), logger, cfg, clock),
+      planService: new PlanService(
+        airService,
+        new NullLlmClient(),
+        new MemoryCache({ max: 10, ttlMs: 60_000, clock }),
+        logger,
+        cfg,
+        clock,
+      ),
       chatService: new ChatService(new NullLlmClient(), logger, cfg),
-      airProvider, config: cfg, logger, airCache,
+      airProvider,
+      config: cfg,
+      logger,
+      airCache,
     });
     await supertest(limitedApp).get('/api/health');
     await supertest(limitedApp).get('/api/health');

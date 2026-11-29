@@ -4,11 +4,7 @@
  */
 
 export type ErrorCode =
-  | 'VALIDATION_ERROR'
-  | 'UPSTREAM_UNAVAILABLE'
-  | 'RATE_LIMITED'
-  | 'LLM_ERROR'
-  | 'INTERNAL';
+  'VALIDATION_ERROR' | 'UPSTREAM_UNAVAILABLE' | 'RATE_LIMITED' | 'LLM_ERROR' | 'INTERNAL';
 
 export class AppError extends Error {
   readonly code: ErrorCode;

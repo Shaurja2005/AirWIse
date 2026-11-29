@@ -19,8 +19,16 @@ function sendJsonError(
  * @param logger - Pino logger instance.
  */
 export function createErrorHandler(logger: Logger) {
-  return function errorHandler(err: unknown, _req: Request, res: Response, next: NextFunction): void {
-    if (res.headersSent) { next(err); return; }
+  return function errorHandler(
+    err: unknown,
+    _req: Request,
+    res: Response,
+    next: NextFunction,
+  ): void {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
     const requestId = (res.locals['requestId'] as string | undefined) ?? 'unknown';
 
     if (err instanceof RateLimitError) {

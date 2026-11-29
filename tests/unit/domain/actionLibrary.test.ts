@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { ACTION_LIBRARY, filterActions, buildFallbackActionIds } from '../../../src/server/domain/knowledge/actionLibrary.js';
+import {
+  ACTION_LIBRARY,
+  filterActions,
+  buildFallbackActionIds,
+} from '../../../src/server/domain/knowledge/actionLibrary.js';
 import { SOURCES } from '../../../src/server/domain/knowledge/sources.js';
 import { PROFILE_SOLO_COMMUTER, PROFILE_FAMILY_WITH_CHILDREN } from '../../fixtures/profiles.js';
 
@@ -39,7 +43,10 @@ describe('ACTION_LIBRARY integrity', () => {
     const sourceSet = new Set(Object.keys(SOURCES));
     for (const action of ACTION_LIBRARY) {
       for (const sid of action.sourceIds) {
-        expect(sourceSet.has(sid), `Source "${sid}" in action "${action.id}" not found in SOURCES`).toBe(true);
+        expect(
+          sourceSet.has(sid),
+          `Source "${sid}" in action "${action.id}" not found in SOURCES`,
+        ).toBe(true);
       }
     }
   });
@@ -47,12 +54,22 @@ describe('ACTION_LIBRARY integrity', () => {
 
 describe('filterActions', () => {
   it('returns non-empty array for severity 3', () => {
-    const result = filterActions({ severity: 3, profile: PROFILE_SOLO_COMMUTER, budget: 'medium', audience: 'family' });
+    const result = filterActions({
+      severity: 3,
+      profile: PROFILE_SOLO_COMMUTER,
+      budget: 'medium',
+      audience: 'family',
+    });
     expect(result.length).toBeGreaterThan(0);
   });
 
   it('returns subset of ACTION_LIBRARY', () => {
-    const result = filterActions({ severity: 2, profile: PROFILE_FAMILY_WITH_CHILDREN, budget: 'low', audience: 'family' });
+    const result = filterActions({
+      severity: 2,
+      profile: PROFILE_FAMILY_WITH_CHILDREN,
+      budget: 'low',
+      audience: 'family',
+    });
     const ids = new Set(ACTION_LIBRARY.map((a) => a.id));
     for (const r of result) expect(ids.has(r.id)).toBe(true);
   });
@@ -60,13 +77,23 @@ describe('filterActions', () => {
 
 describe('buildFallbackActionIds', () => {
   it('returns non-empty array for severity ≥ 1', () => {
-    const candidates = filterActions({ severity: 2, profile: PROFILE_SOLO_COMMUTER, budget: 'medium', audience: 'family' });
+    const candidates = filterActions({
+      severity: 2,
+      profile: PROFILE_SOLO_COMMUTER,
+      budget: 'medium',
+      audience: 'family',
+    });
     const ids = buildFallbackActionIds(candidates, 2);
     expect(ids.length).toBeGreaterThan(0);
   });
 
   it('all returned IDs are in candidates', () => {
-    const candidates = filterActions({ severity: 3, profile: PROFILE_SOLO_COMMUTER, budget: 'medium', audience: 'family' });
+    const candidates = filterActions({
+      severity: 3,
+      profile: PROFILE_SOLO_COMMUTER,
+      budget: 'medium',
+      audience: 'family',
+    });
     const ids = buildFallbackActionIds(candidates, 3);
     const candIds = new Set(candidates.map((c) => c.id));
     for (const id of ids) expect(candIds.has(id)).toBe(true);

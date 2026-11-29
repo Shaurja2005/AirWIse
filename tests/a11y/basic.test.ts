@@ -71,8 +71,12 @@ describe('Accessibility: semantic structure & safety', () => {
     const store = createStore();
     mountPlan(container, store);
     const plan = buildFallbackPlan({
-      snapshot: DELHI_MODERATE, profile: PROFILE_SOLO_COMMUTER,
-      audience: 'family', language: 'en', standard: 'IN_NAQI', now: new Date('2026-11-30T08:00:00Z'),
+      snapshot: DELHI_MODERATE,
+      profile: PROFILE_SOLO_COMMUTER,
+      audience: 'family',
+      language: 'en',
+      standard: 'IN_NAQI',
+      now: new Date('2026-11-30T08:00:00Z'),
     });
     plan.headline = '<img src=x onerror=alert(1)><script>window.pwned=1</script>';
     store.dispatch({ type: 'SetPlan', payload: plan });

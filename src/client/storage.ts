@@ -4,10 +4,20 @@ import type { Profile } from '../shared/types.js';
 const STORAGE_KEY = 'airwise-profile-v1';
 
 const REQUIRED_KEYS: readonly (keyof Profile)[] = [
-  'children0to12', 'teens13to17', 'olderAdults', 'pregnancy',
-  'respiratoryOrCardiac', 'commuteMode', 'commuteKmOneWay',
-  'commuteDaysPerWeek', 'outdoorExerciseMinutes', 'cookingFuel',
-  'heating', 'homeType', 'hasPurifier', 'budget',
+  'children0to12',
+  'teens13to17',
+  'olderAdults',
+  'pregnancy',
+  'respiratoryOrCardiac',
+  'commuteMode',
+  'commuteKmOneWay',
+  'commuteDaysPerWeek',
+  'outdoorExerciseMinutes',
+  'cookingFuel',
+  'heating',
+  'homeType',
+  'hasPurifier',
+  'budget',
 ];
 
 /**

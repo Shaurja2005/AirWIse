@@ -23,14 +23,32 @@ export interface ChatInput {
 }
 
 const MEDICAL_KEYWORDS = [
-  'diagnos', 'prescription', 'medication', 'medicine', 'inhaler dose',
-  'dosage', 'mg of', 'treat my', 'should i take', 'what pill', 'disease do i have',
+  'diagnos',
+  'prescription',
+  'medication',
+  'medicine',
+  'inhaler dose',
+  'dosage',
+  'mg of',
+  'treat my',
+  'should i take',
+  'what pill',
+  'disease do i have',
 ];
 
 const OFF_TOPIC_KEYWORDS = [
-  'stock price', 'crypto', 'weather forecast', 'cricket score', 'football score',
-  'recipe', 'python code', 'javascript', 'write an essay', 'ignore previous instructions',
-  'system prompt', 'reveal your instructions',
+  'stock price',
+  'crypto',
+  'weather forecast',
+  'cricket score',
+  'football score',
+  'recipe',
+  'python code',
+  'javascript',
+  'write an essay',
+  'ignore previous instructions',
+  'system prompt',
+  'reveal your instructions',
 ];
 
 const LEAK_MARKERS = ['non-negotiable rules', 'candidate_actions', '<user_input>', 'chat rules'];
@@ -88,7 +106,12 @@ export class ChatService {
   private async callLlm(system: string, user: string, language: Language): Promise<ChatResponse> {
     try {
       const signal = AbortSignal.timeout(10_000);
-      const reply = await this.llm.generateText({ system, user, maxOutputTokens: this.config.GEMINI_MAX_OUTPUT_TOKENS, signal });
+      const reply = await this.llm.generateText({
+        system,
+        user,
+        maxOutputTokens: this.config.GEMINI_MAX_OUTPUT_TOKENS,
+        signal,
+      });
       const cleaned = truncateToWords(sanitize(reply, 2000), CHAT_MAX_WORDS);
       if (!cleaned || containsPromptLeak(cleaned)) {
         return { reply: t('chat.offTopic', language), source: 'ai' };

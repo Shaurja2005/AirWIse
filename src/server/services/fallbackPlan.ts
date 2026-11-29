@@ -1,7 +1,11 @@
 /** Deterministic fallback plan builder — no I/O, no LLM. */
 
 import { summarise } from '../domain/aqi.js';
-import { ACTION_LIBRARY, buildFallbackActionIds, filterActions } from '../domain/knowledge/actionLibrary.js';
+import {
+  ACTION_LIBRARY,
+  buildFallbackActionIds,
+  filterActions,
+} from '../domain/knowledge/actionLibrary.js';
 import { t } from '../domain/knowledge/translations.js';
 import { assessRisk } from '../domain/risk.js';
 import { simulateExposure } from '../domain/exposure.js';
@@ -19,6 +23,7 @@ import type {
   Profile,
   SensitiveGroup,
   SeverityLevel,
+  SeveritySummary,
   Windows,
 } from '../../shared/types.js';
 
@@ -31,7 +36,6 @@ interface FallbackInput {
   now: Date;
 }
 
-/** Builds the list of PlanItems from selected action IDs. */
 function buildPlanItems(selectedIds: string[], profile: Profile, windows: Windows): PlanItem[] {
   return selectedIds
     .map((id) => {
@@ -52,18 +56,35 @@ function buildPlanItems(selectedIds: string[], profile: Profile, windows: Window
     .filter((item): item is PlanItem => item !== null);
 }
 
-/** Groups plan items into routine time slots and by category. */
 function groupItems(items: PlanItem[]) {
+  const catOf = (id: string) => ACTION_LIBRARY.find((a) => a.id === id)?.category;
   return {
     morning: items.filter((i) => i.timing === 'morning'),
     daytime: items.filter((i) => i.timing === 'daytime'),
     evening: items.filter((i) => i.timing === 'evening'),
     anytime: items.filter((i) => i.timing === 'anytime'),
-    indoor: items.filter((i) => ACTION_LIBRARY.find((a) => a.id === i.actionId)?.category === 'indoor'),
+    indoor: items.filter((i) => catOf(i.actionId) === 'indoor'),
     sustainable: items.filter((i) => {
-      const cat = ACTION_LIBRARY.find((a) => a.id === i.actionId)?.category;
-      return cat === 'transport' || cat === 'energy';
+      const c = catOf(i.actionId);
+      return c === 'transport' || c === 'energy';
     }),
+  };
+}
+
+function toSnapshotOut(
+  summary: SeveritySummary,
+  snapshot: AirSnapshot,
+  standard: AqiStandard,
+): PlanResponseSnapshot {
+  return {
+    level: summary.level,
+    label: summary.label,
+    index: summary.index,
+    standard,
+    whoRatio: summary.whoRatio,
+    trend: summary.trend,
+    current: snapshot.current,
+    stale: false,
   };
 }
 
@@ -74,36 +95,40 @@ function groupItems(items: PlanItem[]) {
  */
 export function buildFallbackPlan(input: FallbackInput): PlanResponse {
   const { snapshot, profile, audience, standard, now } = input;
-  const pm25 = snapshot.current.pm25;
   const summary = summarise(snapshot, standard, now);
   const windowsResult: Windows = findWindows(snapshot.hourly, now) ?? {};
-  const risk = assessRisk(summary.level, profile, standard);
-
-  const candidateActions = filterActions({ severity: summary.level, profile, budget: profile.budget, audience });
-  const selectedIds = buildFallbackActionIds(candidateActions, summary.level);
-  const selectedEffects = candidateActions
-    .filter((a) => selectedIds.includes(a.id))
-    .flatMap((a) => a.effects);
+  const candidates = filterActions({
+    severity: summary.level,
+    profile,
+    budget: profile.budget,
+    audience,
+  });
+  const selectedIds = buildFallbackActionIds(candidates, summary.level);
+  const effects = candidates.filter((a) => selectedIds.includes(a.id)).flatMap((a) => a.effects);
   const exposure = simulateExposure({
     profile,
-    pm25,
+    pm25: snapshot.current.pm25,
     severity: summary.level,
     exerciseWindowPm25: windowsResult.exerciseBest?.meanPm25,
-    effects: selectedEffects,
+    effects,
   });
+  return assemblePlanResponse(
+    input,
+    toSnapshotOut(summary, snapshot, standard),
+    windowsResult,
+    assessRisk(summary.level, profile, standard),
+    exposure,
+    buildPlanItems(selectedIds, profile, windowsResult),
+  );
+}
 
-  const snapshotOut: PlanResponseSnapshot = {
-    level: summary.level,
-    label: summary.label,
-    index: summary.index,
-    standard,
-    whoRatio: summary.whoRatio,
-    trend: summary.trend,
-    current: snapshot.current,
-    stale: false,
+function buildFallbackExposure(exposure: ReturnType<typeof simulateExposure>) {
+  return {
+    baselineLabel: 'Estimated exposure without plan',
+    withPlanLabel: 'Estimated exposure with plan',
+    reductionPct: exposure.reductionPct,
+    assumptions: exposure.assumptions,
   };
-
-  return assemblePlanResponse(input, snapshotOut, windowsResult, risk, exposure, buildPlanItems(selectedIds, profile, windowsResult));
 }
 
 function assemblePlanResponse(
@@ -117,6 +142,11 @@ function assemblePlanResponse(
   const { language, profile, audience, snapshot, now } = input;
   const grouped = groupItems(selectedActions);
   const banner = t('fallback.banner', language);
+  const sit = t('fallback.situation', language, {
+    pm25: snapshot.current.pm25.toFixed(0),
+    ratio: snapshotOut.whoRatio.toFixed(1),
+    banner,
+  });
   return {
     source: 'rules-fallback',
     generatedAt: now.toISOString(),
@@ -125,17 +155,17 @@ function assemblePlanResponse(
     windows: windowsResult,
     risk,
     headline: t('fallback.headline', language, { label: snapshotOut.label }),
-    situationSummary: t('fallback.situation', language, {
-      pm25: snapshot.current.pm25.toFixed(0),
-      ratio: snapshotOut.whoRatio.toFixed(1),
-      banner,
-    }),
-    routine: { morning: [...grouped.morning, ...grouped.anytime.slice(0, 2)], daytime: grouped.daytime, evening: grouped.evening },
+    situationSummary: sit,
+    routine: {
+      morning: [...grouped.morning, ...grouped.anytime.slice(0, 2)],
+      daytime: grouped.daytime,
+      evening: grouped.evening,
+    },
     indoor: grouped.indoor,
     sustainable: grouped.sustainable,
     familyNotes: buildFamilyNotes(profile, snapshotOut.level, language),
     communityNote: audience === 'community' ? banner : undefined,
-    exposure: { baselineLabel: 'Estimated exposure without plan', withPlanLabel: 'Estimated exposure with plan', reductionPct: exposure.reductionPct, assumptions: exposure.assumptions },
+    exposure: buildFallbackExposure(exposure),
     disclaimers: [t('disclaimer.general', language), t('disclaimer.redFlag', language)],
     sources: ['who-aqg-2021', 'cpcb-naqi', 'epa-aqi-2026', 'airwise-exposure-model'],
   };
@@ -148,11 +178,12 @@ function buildFamilyNotes(
 ): Array<{ group: SensitiveGroup; note: string }> {
   const notes: Array<{ group: SensitiveGroup; note: string }> = [];
   if (level < 2) return notes;
-  if (profile.children0to12 > 0) notes.push({ group: 'children', note: t('family.children', language) });
-  if (profile.olderAdults > 0) notes.push({ group: 'older_adults', note: t('family.older_adults', language) });
+  if (profile.children0to12 > 0)
+    notes.push({ group: 'children', note: t('family.children', language) });
+  if (profile.olderAdults > 0)
+    notes.push({ group: 'older_adults', note: t('family.older_adults', language) });
   if (profile.pregnancy) notes.push({ group: 'pregnancy', note: t('family.pregnancy', language) });
-  if (profile.respiratoryOrCardiac) {
+  if (profile.respiratoryOrCardiac)
     notes.push({ group: 'respiratory_cardiac', note: t('family.respiratory_cardiac', language) });
-  }
   return notes;
 }

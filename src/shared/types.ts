@@ -20,11 +20,7 @@ export type Confidence = 'high' | 'medium' | 'low';
 export type ImpactKind = 'exposure' | 'emissions' | 'qualitative';
 export type SensitiveGroup = 'children' | 'older_adults' | 'pregnancy' | 'respiratory_cardiac';
 export type RiskGroup =
-  | 'general_adult'
-  | 'child_0_12'
-  | 'teen_13_17'
-  | 'adult_65_plus'
-  | SensitiveGroup;
+  'general_adult' | 'child_0_12' | 'teen_13_17' | 'adult_65_plus' | SensitiveGroup;
 
 export interface Profile {
   children0to12: number;
@@ -196,4 +192,3 @@ export interface ChatResponse {
   reply: string;
   source: 'ai' | 'unavailable';
 }
-

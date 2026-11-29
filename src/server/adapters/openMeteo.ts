@@ -145,7 +145,11 @@ export class OpenMeteoProvider implements AirQualityProvider {
     return this.fetchWithRetry(url, signal, 1);
   }
 
-  private async fetchWithRetry(url: URL, signal: AbortSignal, retriesLeft: number): Promise<unknown> {
+  private async fetchWithRetry(
+    url: URL,
+    signal: AbortSignal,
+    retriesLeft: number,
+  ): Promise<unknown> {
     const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
     const combined = AbortSignal.any([signal, timeoutSignal]);
     let res: Response;

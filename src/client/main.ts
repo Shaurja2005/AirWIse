@@ -25,7 +25,10 @@ function mountIf(sel: string, fn: (el: HTMLElement) => void): void {
 function mountComponents(): void {
   mountIf('#location-section', (el) => mountLocationPicker(el, store));
   mountIf('#profile-section', (el) => mountProfileForm(el, store));
-  mountIf('#air-section', (el) => { mountAirCard(el, store); mountChart(el, store); });
+  mountIf('#air-section', (el) => {
+    mountAirCard(el, store);
+    mountChart(el, store);
+  });
   mountIf('#plan-section', (el) => mountPlan(el, store));
   mountIf('#simulator-container', (el) => mountSimulator(el, store));
   mountIf('#commute-container', (el) => mountCommuteCalculator(el, store));
@@ -47,7 +50,12 @@ function wireControls(): void {
   });
 }
 
-async function resolveAirSection(lat: number, lon: number, signal: AbortSignal, hasManual: boolean): Promise<boolean> {
+async function resolveAirSection(
+  lat: number,
+  lon: number,
+  signal: AbortSignal,
+  hasManual: boolean,
+): Promise<boolean> {
   const airSec = qs<HTMLElement>('#air-section');
   if (hasManual) {
     store.dispatch({ type: 'SetAir', payload: null });
@@ -61,7 +69,11 @@ async function resolveAirSection(lat: number, lon: number, signal: AbortSignal, 
     if (airSec) show(airSec);
     return true;
   } catch {
-    store.dispatch({ type: 'SetError', payload: 'Live air-quality data is unavailable. Enter a manual PM2.5 or US AQI reading above to continue.' });
+    store.dispatch({
+      type: 'SetError',
+      payload:
+        'Live air-quality data is unavailable. Enter a manual PM2.5 or US AQI reading above to continue.',
+    });
     store.dispatch({ type: 'SetLoading', payload: false });
     return false;
   }
@@ -69,34 +81,68 @@ async function resolveAirSection(lat: number, lon: number, signal: AbortSignal, 
 
 async function fetchAndSetPlan(): Promise<void> {
   const state = store.getState();
-  const hasManual = Boolean(state.manualReading && (state.manualReading.pm25 !== undefined || state.manualReading.usAqi !== undefined));
+  const hasManual = Boolean(
+    state.manualReading &&
+    (state.manualReading.pm25 !== undefined || state.manualReading.usAqi !== undefined),
+  );
   if (!state.location && !hasManual) {
     announce('Please select a location or enter a manual PM2.5 reading first.');
-    store.dispatch({ type: 'SetError', payload: 'Please select a location or enter a manual reading below.' });
+    store.dispatch({
+      type: 'SetError',
+      payload: 'Please select a location or enter a manual reading below.',
+    });
     return;
   }
 
-  const loc = state.location ?? { id: 0, name: 'Manual reading', country: '', countryCode: 'IN', lat: 28.6, lon: 77.2, timezone: 'Asia/Kolkata' };
+  const loc = state.location ?? {
+    id: 0,
+    name: 'Manual reading',
+    country: '',
+    countryCode: 'IN',
+    lat: 28.6,
+    lon: 77.2,
+    timezone: 'Asia/Kolkata',
+  };
   store.dispatch({ type: 'SetLoading', payload: true });
   store.dispatch({ type: 'SetError', payload: null });
 
   const ctrl = new AbortController();
   if (!(await resolveAirSection(loc.lat, loc.lon, ctrl.signal, hasManual))) return;
+  await loadAndShowPlan(loc, hasManual, ctrl.signal);
+}
 
+async function loadAndShowPlan(
+  loc: { lat: number; lon: number; name: string; countryCode: string; timezone: string },
+  hasManual: boolean,
+  signal: AbortSignal,
+): Promise<void> {
+  const state = store.getState();
   announce('Generating your personalised plan…');
-  const plan = await getPlan({
-    location: { lat: loc.lat, lon: loc.lon, label: loc.name, countryCode: loc.countryCode, timezone: loc.timezone },
-    manualReading: hasManual ? state.manualReading : undefined,
-    standard: state.standard,
-    profile: state.profile,
-    audience: state.audience,
-    community: state.audience === 'community' ? state.community : undefined,
-    language: state.lang,
-  }, ctrl.signal);
+  const plan = await getPlan(
+    {
+      location: {
+        lat: loc.lat,
+        lon: loc.lon,
+        label: loc.name,
+        countryCode: loc.countryCode,
+        timezone: loc.timezone,
+      },
+      manualReading: hasManual ? state.manualReading : undefined,
+      standard: state.standard,
+      profile: state.profile,
+      audience: state.audience,
+      community: state.audience === 'community' ? state.community : undefined,
+      language: state.lang,
+    },
+    signal,
+  );
 
   store.dispatch({ type: 'SetPlan', payload: plan });
   store.dispatch({ type: 'SetLoading', payload: false });
-  ['#plan-section', '#impact-section', '#chat-section'].forEach((s) => { const el = qs<HTMLElement>(s); if (el) show(el); });
+  ['#plan-section', '#impact-section', '#chat-section'].forEach((s) => {
+    const el = qs<HTMLElement>(s);
+    if (el) show(el);
+  });
   announce('Your plan is ready.');
   qs<HTMLElement>('#plan-heading')?.focus();
 }
@@ -118,7 +164,13 @@ function wireButtons(): void {
   forgetBtn?.addEventListener('click', () => {
     clearStorage();
     store.dispatch({ type: 'Reset' });
-    ['#air-section', '#plan-section', '#impact-section', '#chat-section', '#community-section'].forEach((s) => {
+    [
+      '#air-section',
+      '#plan-section',
+      '#impact-section',
+      '#chat-section',
+      '#community-section',
+    ].forEach((s) => {
       const el = qs<HTMLElement>(s);
       if (el) hide(el);
     });
@@ -136,8 +188,13 @@ function wireStateSync(): void {
       else btn.removeAttribute('disabled');
     }
     if (errorDiv) {
-      if (state.error) { setText(errorDiv, state.error); show(errorDiv); errorDiv.focus(); }
-      else { hide(errorDiv); }
+      if (state.error) {
+        setText(errorDiv, state.error);
+        show(errorDiv);
+        errorDiv.focus();
+      } else {
+        hide(errorDiv);
+      }
     }
   });
 }
@@ -151,11 +208,22 @@ function init(): void {
   wireStateSync();
 
   // Auto-load a live Delhi winter-smog demo plan on first visit so all features are immediately usable.
-  const defaultLoc = { id: 1273294, name: 'Delhi', admin1: 'Delhi', country: 'India', countryCode: 'IN', lat: 28.61, lon: 77.21, timezone: 'Asia/Kolkata' };
+  const defaultLoc = {
+    id: 1273294,
+    name: 'Delhi',
+    admin1: 'Delhi',
+    country: 'India',
+    countryCode: 'IN',
+    lat: 28.61,
+    lon: 77.21,
+    timezone: 'Asia/Kolkata',
+  };
   store.dispatch({ type: 'SetLocation', payload: defaultLoc });
   const locInput = qs<HTMLInputElement>('#location-input');
   if (locInput) locInput.value = 'Delhi, India';
-  void fetchAndSetPlan().catch(() => { /* User can retry or use manual entry */ });
+  void fetchAndSetPlan().catch(() => {
+    /* User can retry or use manual entry */
+  });
 }
 
 if (document.readyState === 'loading') {
