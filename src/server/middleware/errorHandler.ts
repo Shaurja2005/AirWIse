@@ -46,6 +46,14 @@ export function createErrorHandler(logger: Logger) {
       return;
     }
 
+    const bodyErr = err as { status?: number; type?: string } | null;
+    if (bodyErr?.status === 413 || bodyErr?.type === 'entity.too.large') {
+      res.status(413).json({
+        error: { code: 'VALIDATION_ERROR', message: 'Request body too large.', requestId },
+      });
+      return;
+    }
+
     logger.error({ requestId, err }, 'Unhandled error');
     res.status(500).json({
       error: { code: 'INTERNAL', message: 'An unexpected error occurred.', requestId },

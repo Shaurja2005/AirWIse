@@ -1,94 +1,131 @@
-/** Main entry point — mounts components, wires up events. */
+/** Main entry point — mounts components, wires up events, handles manual fallback cleanly. */
 import { createStore } from './state.js';
 import { loadProfile, clearStorage } from './storage.js';
 import { mountLocationPicker } from './components/locationPicker.js';
 import { mountProfileForm } from './components/profileForm.js';
 import { mountAirCard } from './components/airCard.js';
+import { mountChart } from './components/chart.js';
 import { mountPlan } from './components/plan.js';
+import { mountSimulator } from './components/simulator.js';
+import { mountCommuteCalculator } from './components/commute.js';
+import { mountChat } from './components/chat.js';
+import { mountCommunityChecklist, mountMythsCard } from './components/community.js';
+import { mountSources } from './components/sources.js';
 import { getAir, getPlan } from './api.js';
-import { qs, setText, show, announce } from './dom.js';
-import type { Language, Audience } from '../../shared/types.js';
+import { qs, setText, show, hide, announce } from './dom.js';
+import type { Language, Audience } from '../shared/types.js';
 
 const store = createStore();
 
-/** Mounts all UI components into the DOM. */
-function mountComponents(): void {
-  const locationSection = qs<HTMLElement>('#location-section');
-  const profileSection = qs<HTMLElement>('#profile-section');
-  const airSection = qs<HTMLElement>('#air-section');
-  const planSection = qs<HTMLElement>('#plan-section');
-  if (locationSection) mountLocationPicker(locationSection, store);
-  if (profileSection) mountProfileForm(profileSection, store);
-  if (airSection) mountAirCard(airSection, store);
-  if (planSection) mountPlan(planSection, store);
+function mountIf(sel: string, fn: (el: HTMLElement) => void): void {
+  const el = qs<HTMLElement>(sel);
+  if (el) fn(el);
 }
 
-/** Wires the language selector and audience radio buttons. */
+function mountComponents(): void {
+  mountIf('#location-section', (el) => mountLocationPicker(el, store));
+  mountIf('#profile-section', (el) => mountProfileForm(el, store));
+  mountIf('#air-section', (el) => { mountAirCard(el, store); mountChart(el, store); });
+  mountIf('#plan-section', (el) => mountPlan(el, store));
+  mountIf('#simulator-container', (el) => mountSimulator(el, store));
+  mountIf('#commute-container', (el) => mountCommuteCalculator(el, store));
+  mountIf('#chat-section', (el) => mountChat(el, store));
+  mountIf('#community-section', (el) => mountCommunityChecklist(el, store));
+  mountIf('#myths-section', (el) => mountMythsCard(el));
+  mountIf('#sources-section', (el) => mountSources(el));
+}
+
 function wireControls(): void {
   const langSel = qs<HTMLSelectElement>('#lang-select');
-  if (langSel) {
-    langSel.addEventListener('change', () => {
-      store.dispatch({ type: 'SetLang', payload: langSel.value as Language });
-    });
-  }
-  const audInputs = document.querySelectorAll<HTMLInputElement>('input[name="audience"]');
-  audInputs.forEach((inp) => {
+  langSel?.addEventListener('change', () => {
+    store.dispatch({ type: 'SetLang', payload: langSel.value as Language });
+  });
+  document.querySelectorAll<HTMLInputElement>('input[name="audience"]').forEach((inp) => {
     inp.addEventListener('change', () => {
       if (inp.checked) store.dispatch({ type: 'SetAudience', payload: inp.value as Audience });
     });
   });
 }
 
-/** Fetches air + plan data and updates the store. */
-async function fetchAndSetPlan(airSection: HTMLElement | null, planSection: HTMLElement | null): Promise<void> {
+async function resolveAirSection(lat: number, lon: number, signal: AbortSignal, hasManual: boolean): Promise<boolean> {
+  const airSec = qs<HTMLElement>('#air-section');
+  if (hasManual) {
+    store.dispatch({ type: 'SetAir', payload: null });
+    if (airSec) hide(airSec);
+    return true;
+  }
+  announce('Fetching air quality data…');
+  try {
+    const air = await getAir(lat, lon, signal, store.getState().standard);
+    store.dispatch({ type: 'SetAir', payload: air });
+    if (airSec) show(airSec);
+    return true;
+  } catch {
+    store.dispatch({ type: 'SetError', payload: 'Live air-quality data is unavailable. Enter a manual PM2.5 or US AQI reading above to continue.' });
+    store.dispatch({ type: 'SetLoading', payload: false });
+    return false;
+  }
+}
+
+async function fetchAndSetPlan(): Promise<void> {
   const state = store.getState();
-  if (!state.location) { announce('Please select a location first.'); return; }
+  const hasManual = Boolean(state.manualReading && (state.manualReading.pm25 !== undefined || state.manualReading.usAqi !== undefined));
+  if (!state.location && !hasManual) {
+    announce('Please select a location or enter a manual PM2.5 reading first.');
+    store.dispatch({ type: 'SetError', payload: 'Please select a location or enter a manual reading below.' });
+    return;
+  }
+
+  const loc = state.location ?? { id: 0, name: 'Manual reading', country: '', countryCode: 'IN', lat: 28.6, lon: 77.2, timezone: 'Asia/Kolkata' };
   store.dispatch({ type: 'SetLoading', payload: true });
   store.dispatch({ type: 'SetError', payload: null });
-  announce('Fetching air quality data…');
+
   const ctrl = new AbortController();
-  const air = await getAir(state.location.lat, state.location.lon, ctrl.signal);
-  store.dispatch({ type: 'SetAir', payload: air });
-  if (airSection) show(airSection);
+  if (!(await resolveAirSection(loc.lat, loc.lon, ctrl.signal, hasManual))) return;
+
   announce('Generating your personalised plan…');
   const plan = await getPlan({
-    location: { lat: state.location.lat, lon: state.location.lon, label: state.location.name, countryCode: state.location.countryCode, timezone: state.location.timezone },
-    profile: state.profile, audience: state.audience, language: state.lang,
+    location: { lat: loc.lat, lon: loc.lon, label: loc.name, countryCode: loc.countryCode, timezone: loc.timezone },
+    manualReading: hasManual ? state.manualReading : undefined,
+    standard: state.standard,
+    profile: state.profile,
+    audience: state.audience,
+    community: state.audience === 'community' ? state.community : undefined,
+    language: state.lang,
   }, ctrl.signal);
+
   store.dispatch({ type: 'SetPlan', payload: plan });
   store.dispatch({ type: 'SetLoading', payload: false });
-  if (planSection) show(planSection);
-  announce('Plan ready.');
+  ['#plan-section', '#impact-section', '#chat-section'].forEach((s) => { const el = qs<HTMLElement>(s); if (el) show(el); });
+  announce('Your plan is ready.');
+  qs<HTMLElement>('#plan-heading')?.focus();
 }
 
-/** Wires the "Get my plan" and "Forget my data" buttons. */
 function wireButtons(): void {
-  const airSection = qs<HTMLElement>('#air-section');
-  const planSection = qs<HTMLElement>('#plan-section');
   const planBtn = qs<HTMLButtonElement>('#get-plan-btn');
-  if (planBtn) {
-    planBtn.addEventListener('click', async () => {
-      try {
-        await fetchAndSetPlan(airSection, planSection);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Something went wrong.';
-        store.dispatch({ type: 'SetError', payload: msg });
-        store.dispatch({ type: 'SetLoading', payload: false });
-        announce(msg);
-      }
-    });
-  }
+  planBtn?.addEventListener('click', async () => {
+    try {
+      await fetchAndSetPlan();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Something went wrong.';
+      store.dispatch({ type: 'SetError', payload: msg });
+      store.dispatch({ type: 'SetLoading', payload: false });
+      announce(msg);
+    }
+  });
+
   const forgetBtn = qs<HTMLButtonElement>('#forget-btn');
-  if (forgetBtn) {
-    forgetBtn.addEventListener('click', () => {
-      clearStorage();
-      store.dispatch({ type: 'Reset' });
-      announce('Your data has been cleared.');
+  forgetBtn?.addEventListener('click', () => {
+    clearStorage();
+    store.dispatch({ type: 'Reset' });
+    ['#air-section', '#plan-section', '#impact-section', '#chat-section', '#community-section'].forEach((s) => {
+      const el = qs<HTMLElement>(s);
+      if (el) hide(el);
     });
-  }
+    announce('Your saved settings have been cleared.');
+  });
 }
 
-/** Subscribes to store to sync loading/error UI state. */
 function wireStateSync(): void {
   const errorDiv = qs<HTMLElement>('#global-error');
   store.subscribe((state) => {
@@ -99,8 +136,8 @@ function wireStateSync(): void {
       else btn.removeAttribute('disabled');
     }
     if (errorDiv) {
-      if (state.error) { setText(errorDiv, state.error); errorDiv.removeAttribute('hidden'); }
-      else { errorDiv.setAttribute('hidden', ''); }
+      if (state.error) { setText(errorDiv, state.error); show(errorDiv); errorDiv.focus(); }
+      else { hide(errorDiv); }
     }
   });
 }

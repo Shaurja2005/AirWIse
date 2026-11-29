@@ -1,10 +1,8 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { geocodeQuerySchema } from '../../shared/schemas.js';
 import { ValidationError } from '../../shared/errors.js';
 import type { AirQualityProvider } from '../adapters/openMeteo.js';
 import type { Logger } from '../logger.js';
-
-const geocodeQuerySchema = z.object({ q: z.string().min(2).max(80) });
 
 /** Geocoding route — proxies to Open-Meteo search with strict input validation. */
 export function createGeocodeRouter(provider: AirQualityProvider, logger: Logger): Router {

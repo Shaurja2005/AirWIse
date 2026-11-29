@@ -1,13 +1,8 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { airQuerySchema } from '../../shared/schemas.js';
 import { ValidationError } from '../../shared/errors.js';
 import { AirQualityService } from '../services/airQualityService.js';
 import type { Logger } from '../logger.js';
-
-const airQuerySchema = z.object({
-  lat: z.coerce.number().min(-90).max(90),
-  lon: z.coerce.number().min(-180).max(180),
-});
 
 /** Air quality route — returns enriched snapshot with severity summary. */
 export function createAirRouter(airService: AirQualityService, logger: Logger): Router {
@@ -18,10 +13,10 @@ export function createAirRouter(airService: AirQualityService, logger: Logger): 
     if (!result.success) {
       return void next(new ValidationError('lat and lon are required as numbers in valid range.'));
     }
-    const { lat, lon } = result.data;
+    const { lat, lon, standard } = result.data;
     try {
       const snapshot = await airService.getSnapshot(lat, lon);
-      const response = AirQualityService.toAirResponse(snapshot);
+      const response = airService.enrich(snapshot, snapshot.location.countryCode, standard);
       logger.debug({ lat: lat.toFixed(1), lon: lon.toFixed(1) }, 'Air quality fetched');
       res.json(response);
     } catch (err) {

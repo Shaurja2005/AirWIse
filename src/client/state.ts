@@ -3,7 +3,25 @@
  * No external dependencies. Immutable state updates via discriminated-union actions.
  */
 
-import type { GeoResult, AirResponse, PlanResponse, Language, Audience, Profile } from '../../shared/types.js';
+import type {
+  GeoResult,
+  AirResponse,
+  PlanResponse,
+  Language,
+  Audience,
+  Profile,
+  AqiStandard,
+} from '../shared/types.js';
+
+export interface CommunityConfig {
+  type: 'rwa' | 'school' | 'workplace';
+  size: '<50' | '50-300' | '300+';
+}
+
+export interface ManualReading {
+  pm25?: number;
+  usAqi?: number;
+}
 
 /** Full application state shape. */
 export interface AppState {
@@ -13,6 +31,9 @@ export interface AppState {
   plan: PlanResponse | null;
   lang: Language;
   audience: Audience;
+  standard?: AqiStandard;
+  manualReading?: ManualReading;
+  community: CommunityConfig;
   loading: boolean;
   error: string | null;
 }
@@ -42,6 +63,9 @@ const INITIAL_STATE: AppState = {
   plan: null,
   lang: 'en',
   audience: 'family',
+  standard: undefined,
+  manualReading: undefined,
+  community: { type: 'rwa', size: '50-300' },
   loading: false,
   error: null,
 };
@@ -50,10 +74,13 @@ const INITIAL_STATE: AppState = {
 export type Action =
   | { type: 'SetLocation'; payload: GeoResult }
   | { type: 'SetProfile'; payload: Profile }
-  | { type: 'SetAir'; payload: AirResponse }
+  | { type: 'SetAir'; payload: AirResponse | null }
   | { type: 'SetPlan'; payload: PlanResponse }
   | { type: 'SetLang'; payload: Language }
   | { type: 'SetAudience'; payload: Audience }
+  | { type: 'SetStandard'; payload: AqiStandard | undefined }
+  | { type: 'SetManualReading'; payload: ManualReading | undefined }
+  | { type: 'SetCommunity'; payload: CommunityConfig }
   | { type: 'SetLoading'; payload: boolean }
   | { type: 'SetError'; payload: string | null }
   | { type: 'Reset' };
@@ -67,30 +94,27 @@ export interface Store {
   subscribe: (listener: Listener) => () => void;
 }
 
-/** Reduce an action into a new state (pure). */
+const SIMPLE_FIELD: Partial<Record<Action['type'], keyof AppState>> = {
+  SetLocation: 'location',
+  SetProfile: 'profile',
+  SetAir: 'air',
+  SetLang: 'lang',
+  SetAudience: 'audience',
+  SetStandard: 'standard',
+  SetManualReading: 'manualReading',
+  SetCommunity: 'community',
+  SetLoading: 'loading',
+};
+
 function reduce(state: AppState, action: Action): AppState {
-  switch (action.type) {
-    case 'SetLocation':
-      return { ...state, location: action.payload };
-    case 'SetProfile':
-      return { ...state, profile: action.payload };
-    case 'SetAir':
-      return { ...state, air: action.payload };
-    case 'SetPlan':
-      return { ...state, plan: action.payload, loading: false, error: null };
-    case 'SetLang':
-      return { ...state, lang: action.payload };
-    case 'SetAudience':
-      return { ...state, audience: action.payload };
-    case 'SetLoading':
-      return { ...state, loading: action.payload };
-    case 'SetError':
-      return { ...state, error: action.payload, loading: false };
-    case 'Reset':
-      return { ...INITIAL_STATE };
-    default:
-      return state;
+  if (action.type === 'Reset') return { ...INITIAL_STATE };
+  if (action.type === 'SetPlan') return { ...state, plan: action.payload, loading: false, error: null };
+  if (action.type === 'SetError') return { ...state, error: action.payload, loading: false };
+  const field = SIMPLE_FIELD[action.type];
+  if (field && 'payload' in action) {
+    return { ...state, [field]: action.payload };
   }
+  return state;
 }
 
 /**

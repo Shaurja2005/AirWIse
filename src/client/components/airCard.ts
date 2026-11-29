@@ -1,16 +1,15 @@
-/** Air quality card component — severity, PM2.5, WHO ratio, trend. */
+/** Air quality card component — severity (text + icon + colour), PM2.5/PM10, WHO ratio, trend. */
 import { createElement, setText, show, hide } from '../dom.js';
 import type { Store } from '../state.js';
-import type { SeverityLevel } from '../../../shared/types.js';
+import type { SeverityLevel } from '../../shared/types.js';
 
-const SEV_LABELS: Record<SeverityLevel, string> = {
-  0: 'Good', 1: 'Satisfactory', 2: 'Moderate', 3: 'Poor', 4: 'Very Poor', 5: 'Severe',
-};
 const SEV_ICONS: Record<SeverityLevel, string> = {
-  0: '🟢', 1: '🟡', 2: '🟠', 3: '🔴', 4: '🟣', 5: '⛔',
+  0: '✔', 1: '●', 2: '▲', 3: '◆', 4: '✖', 5: '⬣',
 };
 const TREND_TEXT: Record<string, string> = {
-  improving: '↘ Improving', steady: '→ Steady', worsening: '↗ Worsening',
+  improving: '↘ Improving over next 6 h',
+  steady: '→ Steady over next 6 h',
+  worsening: '↗ Worsening over next 6 h',
 };
 
 /**
@@ -26,12 +25,12 @@ export function mountAirCard(container: HTMLElement, store: Store): void {
   const label = createElement('span', { class: 'sev-label' });
   badge.append(icon, label);
 
-  const pm25Row = createElement('p', { class: 'air-stat' });
+  const pmRow = createElement('p', { class: 'air-stat' });
   const whoRow = createElement('p', { class: 'air-stat' });
   const trendRow = createElement('p', { class: 'air-stat' });
   const freshRow = createElement('p', { class: 'air-fresh' });
 
-  card.append(badge, pm25Row, whoRow, trendRow, freshRow);
+  card.append(badge, pmRow, whoRow, trendRow, freshRow);
   container.append(card);
 
   store.subscribe((state) => {
@@ -40,24 +39,17 @@ export function mountAirCard(container: HTMLElement, store: Store): void {
     show(card);
 
     const level = air.summary.level as SeverityLevel;
-
-    // Update badge — remove old sev class, add new one.
-    badge.className = badge.className.replace(/\bsev-\d\b/g, '').trim();
-    badge.classList.add(`sev-${level}`);
+    badge.className = `sev-badge sev-${level}`;
     setText(icon, SEV_ICONS[level]);
-    setText(label, SEV_LABELS[level]);
-    setAttr(badge, 'title', `Severity level ${level}: ${SEV_LABELS[level]}`);
+    const stdTag = air.summary.standard === 'IN_NAQI' ? 'NAQI (indicative)' : 'US AQI';
+    setText(label, `${air.summary.label} · ${stdTag} ${air.summary.index}`);
 
-    setText(pm25Row, `PM2.5: ${air.current.pm25.toFixed(1)} µg/m³`);
-    setText(whoRow, `${air.summary.whoRatio.toFixed(1)}× WHO 24-h guideline`);
+    const pm10Part = air.current.pm10 !== undefined ? ` · PM10: ${air.current.pm10.toFixed(0)} µg/m³` : '';
+    setText(pmRow, `PM2.5: ${air.current.pm25.toFixed(1)} µg/m³${pm10Part}`);
+    setText(whoRow, `${air.summary.whoRatio.toFixed(1)}× WHO 24-h guideline (15 µg/m³)`);
     setText(trendRow, `Trend: ${TREND_TEXT[air.summary.trend] ?? air.summary.trend}`);
 
-    const ageMs = Date.now() - new Date(air.fetchedAt).getTime();
-    const ageMin = Math.round(ageMs / 60_000);
-    setText(freshRow, ageMin <= 1 ? 'Updated just now' : `Updated ${ageMin} min ago`);
+    const ageMin = Math.max(0, Math.round((Date.now() - new Date(air.fetchedAt).getTime()) / 60_000));
+    setText(freshRow, ageMin <= 1 ? 'Updated just now · Source: Open-Meteo (CC BY 4.0)' : `Updated ${ageMin} min ago · Source: Open-Meteo (CC BY 4.0)`);
   });
-}
-
-function setAttr(el: Element, name: string, value: string): void {
-  el.setAttribute(name, value);
 }

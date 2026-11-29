@@ -1,14 +1,22 @@
-/** Static translations for the three supported output languages. */
+/** Static translations for the three supported output languages (en, hi, te). */
 
 import type { Language } from '../../../shared/types.js';
 
 type TranslationMap = Record<string, string>;
 
-/** All translatable keys used by the fallback plan and UI chrome. */
+/** All translatable keys used by the fallback plan, chat, and UI chrome. */
 export const TRANSLATIONS: Record<Language, TranslationMap> = {
   en: {
     'fallback.banner':
       'Basic plan (AI is unavailable). The numbers and safety steps below are still checked.',
+    'fallback.headline': 'Air quality is {label} — here is what you can do today.',
+    'fallback.situation': 'Current PM2.5 is {pm25} µg/m³ ({ratio}× WHO 24-h guideline). {banner}',
+    'family.children':
+      'Children breathe more air per body weight. Limit outdoor play at elevated pollution levels.',
+    'family.older_adults': 'Adults 65+ are at higher risk. Reduce outdoor exposure today.',
+    'family.pregnancy': 'Pregnancy increases sensitivity. Stay indoors during peak hours.',
+    'family.respiratory_cardiac':
+      "Respiratory and cardiac conditions are aggravated by PM2.5. Follow your doctor's advice.",
     'chat.unavailable': 'The assistant is unavailable right now. Your plan above is still valid.',
     'chat.offTopic': 'I can only help with air quality, indoor air and low-emission choices.',
     'chat.medical':
@@ -30,6 +38,15 @@ export const TRANSLATIONS: Record<Language, TranslationMap> = {
   hi: {
     'fallback.banner':
       'बुनियादी योजना (AI अनुपलब्ध है)। नीचे दिए गए आँकड़े और सुरक्षा चरण अभी भी जाँचे गए हैं।',
+    'fallback.headline': 'हवा की गुणवत्ता {label} है — आज आप ये कदम उठा सकते हैं।',
+    'fallback.situation':
+      'वर्तमान PM2.5 {pm25} µg/m³ है (WHO 24-घंटे दिशानिर्देश से {ratio}×)। {banner}',
+    'family.children':
+      'बच्चे शरीर के वजन के अनुपात में अधिक हवा सांस में लेते हैं। अधिक प्रदूषण में बाहर खेलना सीमित करें।',
+    'family.older_adults': '65+ वयस्क अधिक जोखिम में हैं। आज बाहर निकलना कम करें।',
+    'family.pregnancy': 'गर्भावस्था में संवेदनशीलता बढ़ती है। पीक घंटों में घर के अंदर रहें।',
+    'family.respiratory_cardiac':
+      'PM2.5 से सांस और हृदय रोग बढ़ सकते हैं। अपने डॉक्टर की सलाह का पालन करें।',
     'chat.unavailable': 'सहायक अभी उपलब्ध नहीं है। ऊपर दी गई आपकी योजना अभी भी मान्य है।',
     'chat.offTopic': 'मैं केवल वायु गुणवत्ता, इनडोर वायु और कम-उत्सर्जन विकल्पों में मदद कर सकता हूँ।',
     'chat.medical':
@@ -51,6 +68,15 @@ export const TRANSLATIONS: Record<Language, TranslationMap> = {
   te: {
     'fallback.banner':
       'ప్రాథమిక ప్రణాళిక (AI అందుబాటులో లేదు). దిగువ ఉన్న సంఖ్యలు మరియు భద్రతా దశలు ఇంకా తనిఖీ చేయబడ్డాయి.',
+    'fallback.headline': 'గాలి నాణ్యత {label} గా ఉంది — ఈరోజు మీరు తీసుకోగల చర్యలు ఇవి.',
+    'fallback.situation':
+      'ప్రస్తుత PM2.5 {pm25} µg/m³ (WHO 24-గంటల మార్గదర్శకం కంటే {ratio}×). {banner}',
+    'family.children':
+      'పిల్లలు శరీర బరువుతో పోలిస్తే ఎక్కువ గాలి పీల్చుకుంటారు. కాలుష్యం ఎక్కువగా ఉన్నప్పుడు బయట ఆటలను తగ్గించండి.',
+    'family.older_adults': '65+ వయసు వారికి ప్రమాదం ఎక్కువ. ఈరోజు బయట సమయాన్ని తగ్గించండి.',
+    'family.pregnancy': 'గర్భధారణ సమయంలో సున్నితత్వం ఎక్కువగా ఉంటుంది. గరిష్ట కాలుష్య సమయంలో ఇంట్లోనే ఉండండి.',
+    'family.respiratory_cardiac':
+      'శ్వాసకోశ మరియు గుండె సమస్యలను PM2.5 పెంచగలదు. మీ వైద్యుడి సలహాను పాటించండి.',
     'chat.unavailable': 'సహాయకుడు ఇప్పుడు అందుబాటులో లేడు. మీ పైన ఉన్న ప్రణాళిక ఇంకా చెల్లుతుంది.',
     'chat.offTopic': 'నేను కేవలం వాయు నాణ్యత, ఇంటి వాయువు మరియు తక్కువ-ఉద్గారాల ఎంపికలలో సహాయం చేయగలను.',
     'chat.medical':
@@ -72,14 +98,17 @@ export const TRANSLATIONS: Record<Language, TranslationMap> = {
 };
 
 /**
- * Look up a translation key for a language, falling back to English.
+ * Look up a translation key for a language, optionally substituting `{placeholder}` tokens.
  * @param key - Translation key.
  * @param lang - Target language.
+ * @param vars - Optional template variables.
  */
-export function t(key: string, lang: Language): string {
-  const map = TRANSLATIONS[lang];
-  const value = map[key];
-  if (value !== undefined) return value;
-  const fallback = TRANSLATIONS.en[key];
-  return fallback ?? key;
+export function t(key: string, lang: Language, vars?: Record<string, string>): string {
+  const value = TRANSLATIONS[lang][key] ?? TRANSLATIONS.en[key] ?? key;
+  if (!vars) return value;
+  let out = value;
+  for (const [k, v] of Object.entries(vars)) {
+    out = out.replaceAll(`{${k}}`, v);
+  }
+  return out;
 }

@@ -5,7 +5,7 @@ const configSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().min(1).default('gemini-2.0-flash'),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.8-flash'),
   GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(12000),
   GEMINI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(100).max(8192).default(1200),
   OPEN_METEO_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(5000),

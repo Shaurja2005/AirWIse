@@ -28,7 +28,7 @@ if (!config.GEMINI_API_KEY) {
 }
 
 const planCache = new MemoryCache<PlanResponse>({ max: config.CACHE_MAX_ENTRIES, ttlMs: config.PLAN_CACHE_TTL_S * MS_PER_SECOND, clock });
-const airService = new AirQualityService(airProvider, airCache, logger);
+const airService = new AirQualityService(airProvider, airCache, logger, clock);
 const planService = new PlanService(airService, llmClient, planCache, logger, config, clock);
 const chatService = new ChatService(llmClient, logger, config);
 

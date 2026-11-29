@@ -23,18 +23,24 @@ export const profileSchema = z
   })
   .strict();
 
-export const locationSchema = z.object({
-  lat: z.number().min(-90).max(90),
-  lon: z.number().min(-180).max(180),
-  label: z.string().min(1).max(80),
-  countryCode: z.string().length(2).optional(),
-  timezone: z.string().optional(),
-});
+export const locationSchema = z
+  .object({
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    label: z.string().min(1).max(80),
+    countryCode: z.string().length(2).optional(),
+    timezone: z.string().max(64).optional(),
+  })
+  .strict();
 
 export const manualReadingSchema = z
   .object({
     pm25: z.number().min(0).max(1000).optional(),
     usAqi: z.number().int().min(0).max(500).optional(),
+  })
+  .strict()
+  .refine((v) => v.pm25 !== undefined || v.usAqi !== undefined, {
+    message: 'Provide at least pm25 or usAqi when using manualReading.',
   })
   .optional();
 
@@ -50,15 +56,18 @@ export const planRequestSchema = z
         type: z.enum(['rwa', 'school', 'workplace']),
         size: z.enum(['<50', '50-300', '300+']),
       })
+      .strict()
       .optional(),
     language: z.enum(['en', 'hi', 'te']).default('en'),
   })
   .strict();
 
-export const chatTurnSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  text: z.string().min(1).max(500),
-});
+export const chatTurnSchema = z
+  .object({
+    role: z.enum(['user', 'assistant']),
+    text: z.string().min(1).max(500),
+  })
+  .strict();
 
 export const chatRequestSchema = z
   .object({
@@ -66,7 +75,7 @@ export const chatRequestSchema = z
     profile: profileSchema,
     language: z.enum(['en', 'hi', 'te']).default('en'),
     planActionTitles: z.array(z.string().max(100)).max(14).optional(),
-    turns: z.array(chatTurnSchema).max(6),
+    turns: z.array(chatTurnSchema).min(1).max(20),
     standard: z.enum(['IN_NAQI', 'US_AQI']).optional(),
   })
   .strict();
@@ -83,11 +92,43 @@ export const commuteSwapSchema = z
   })
   .strict();
 
-export const geocodeQuerySchema = z.object({
-  q: z.string().min(2).max(80),
-});
+const simEffectSchema = z.enum([
+  'windows-closed-peak',
+  'purifier',
+  'n95-commute',
+  'n95-exercise',
+  'shift-exercise-window',
+  'skip-outdoor-exercise',
+  'wfh-day',
+  'commute-mode:walk',
+  'commute-mode:cycle',
+  'commute-mode:two-wheeler',
+  'commute-mode:bus',
+  'commute-mode:metro',
+  'commute-mode:car',
+  'commute-mode:wfh',
+]);
 
-export const airQuerySchema = z.object({
-  lat: z.coerce.number().min(-90).max(90),
-  lon: z.coerce.number().min(-180).max(180),
-});
+export const exposureRequestSchema = z
+  .object({
+    profile: profileSchema,
+    pm25: z.number().min(0).max(1000),
+    severity: z.number().int().min(0).max(5),
+    exerciseWindowPm25: z.number().min(0).max(1000).optional(),
+    effects: z.array(simEffectSchema).max(20),
+  })
+  .strict();
+
+export const geocodeQuerySchema = z
+  .object({
+    q: z.string().trim().min(2).max(80),
+  })
+  .strict();
+
+export const airQuerySchema = z
+  .object({
+    lat: z.coerce.number().min(-90).max(90),
+    lon: z.coerce.number().min(-180).max(180),
+    standard: z.enum(['IN_NAQI', 'US_AQI']).optional(),
+  })
+  .strict();

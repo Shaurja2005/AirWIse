@@ -1,20 +1,11 @@
 /** Air quality service — caches provider calls and enriches snapshots. */
 
-import {
-  levelFromUsAqi,
-  naqiFromPm,
-  severityLabel,
-  standardForCountry,
-  whoRatio,
-  usAqiFromPm25,
-} from '../domain/aqi.js';
+import { standardForCountry, summarise } from '../domain/aqi.js';
 import type { MemoryCache } from '../adapters/memoryCache.js';
 import type { AirQualityProvider } from '../adapters/openMeteo.js';
-import type { AirResponse, AirSnapshot, SeveritySummary, Trend } from '../../shared/types.js';
-import {
-  COORD_CACHE_DECIMALS,
-  TREND_CHANGE_RATIO,
-} from '../../shared/constants.js';
+import type { Clock } from '../adapters/systemClock.js';
+import type { AirResponse, AirSnapshot, AqiStandard } from '../../shared/types.js';
+import { COORD_CACHE_DECIMALS } from '../../shared/constants.js';
 import type { Logger } from '../logger.js';
 
 /**
@@ -26,6 +17,7 @@ export class AirQualityService {
     private readonly provider: AirQualityProvider,
     private readonly cache: MemoryCache<AirSnapshot>,
     private readonly logger: Logger,
+    private readonly clock?: Clock,
   ) {}
 
   /**
@@ -45,34 +37,18 @@ export class AirQualityService {
   /**
    * Builds an AirResponse (the API surface) from a raw snapshot.
    * @param snapshot - Raw provider data.
-   * @param countryCode - For selecting AQI standard.
+   * @param countryCode - Optional ISO country code for default AQI standard.
+   * @param overrideStandard - Optional explicit AQI standard override.
+   * @param now - Optional current instant for trend window alignment.
    */
-  static toAirResponse(snapshot: AirSnapshot, countryCode?: string): AirResponse {
-    const standard = standardForCountry(countryCode ?? snapshot.location.countryCode);
-    const pm25 = snapshot.current.pm25;
-    const pm10 = snapshot.current.pm10;
-
-    const { index, level, dominantPollutant } =
-      standard === 'IN_NAQI'
-        ? naqiFromPm(pm25, pm10)
-        : {
-            index: snapshot.current.usAqi ?? usAqiFromPm25(pm25),
-            level: levelFromUsAqi(snapshot.current.usAqi ?? usAqiFromPm25(pm25)),
-            dominantPollutant: 'us_aqi' as const,
-          };
-
-    const trend = computeTrend(snapshot);
-
-    const summary: SeveritySummary = {
-      level,
-      label: severityLabel(level, standard),
-      index,
-      standard,
-      dominantPollutant,
-      whoRatio: whoRatio(pm25),
-      trend,
-    };
-
+  static toAirResponse(
+    snapshot: AirSnapshot,
+    countryCode?: string,
+    overrideStandard?: AqiStandard,
+    now?: Date,
+  ): AirResponse {
+    const standard = overrideStandard ?? standardForCountry(countryCode ?? snapshot.location.countryCode);
+    const summary = summarise(snapshot, standard, now);
     return {
       location: {
         ...snapshot.location,
@@ -84,18 +60,9 @@ export class AirQualityService {
       summary,
     };
   }
-}
 
-function computeTrend(snapshot: AirSnapshot): Trend {
-  const hourly = snapshot.hourly;
-  if (hourly.length < 6) return 'steady';
-  const recent = hourly.slice(0, 3).map((h) => h.pm25);
-  const future = hourly.slice(3, 9).map((h) => h.pm25);
-  const avg = (arr: number[]): number => arr.reduce((s, v) => s + v, 0) / (arr.length || 1);
-  const recentAvg = avg(recent);
-  if (recentAvg <= 0) return 'steady';
-  const diff = (avg(future) - recentAvg) / recentAvg;
-  if (diff > TREND_CHANGE_RATIO) return 'worsening';
-  if (diff < -TREND_CHANGE_RATIO) return 'improving';
-  return 'steady';
+  /** Returns `toAirResponse` using the injected service clock. */
+  enrich(snapshot: AirSnapshot, countryCode?: string, overrideStandard?: AqiStandard): AirResponse {
+    return AirQualityService.toAirResponse(snapshot, countryCode, overrideStandard, this.clock?.now());
+  }
 }

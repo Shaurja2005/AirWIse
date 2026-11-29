@@ -1,17 +1,12 @@
 /** Deterministic fallback plan builder — no I/O, no LLM. */
 
-import {
-  levelFromUsAqi,
-  naqiFromPm,
-  severityLabel,
-  usAqiFromPm25,
-  whoRatio as computeWhoRatio,
-} from '../domain/aqi.js';
+import { summarise } from '../domain/aqi.js';
 import { ACTION_LIBRARY, buildFallbackActionIds, filterActions } from '../domain/knowledge/actionLibrary.js';
 import { t } from '../domain/knowledge/translations.js';
 import { assessRisk } from '../domain/risk.js';
 import { simulateExposure } from '../domain/exposure.js';
 import { findWindows } from '../domain/windows.js';
+import { buildItemImpact } from './planImpact.js';
 import type {
   AirSnapshot,
   AqiStandard,
@@ -21,12 +16,11 @@ import type {
   PlanRequest,
   PlanResponse,
   PlanResponseSnapshot,
-  SeverityLevel,
+  Profile,
   SensitiveGroup,
-  Trend,
+  SeverityLevel,
   Windows,
 } from '../../shared/types.js';
-import { TREND_CHANGE_RATIO } from '../../shared/constants.js';
 
 interface FallbackInput {
   snapshot: AirSnapshot;
@@ -38,30 +32,24 @@ interface FallbackInput {
 }
 
 /** Builds the list of PlanItems from selected action IDs. */
-function buildPlanItems(selectedIds: string[]): PlanItem[] {
-  return selectedIds.map((id) => {
-    const def = ACTION_LIBRARY.find((a) => a.id === id);
-    if (!def) return null;
-    const item: PlanItem = {
-      actionId: def.id,
-      title: def.titleEn,
-      how: def.impact.basis,
-      why: def.impact.qualitative ?? def.impact.basis,
-      timing: def.when[0] ?? 'anytime',
-      effort: def.effort,
-      budgetTier: def.budgetTier,
-      impact: {
-        kind: def.impact.kind,
-        reduces: def.impact.reduces,
-        rangePct: def.impact.rangePct,
-        qualitative: def.impact.qualitative,
-        confidence: def.impact.confidence,
-        basis: def.impact.basis,
-      },
-      sourceIds: def.sourceIds,
-    };
-    return item;
-  }).filter((item): item is PlanItem => item !== null);
+function buildPlanItems(selectedIds: string[], profile: Profile, windows: Windows): PlanItem[] {
+  return selectedIds
+    .map((id) => {
+      const def = ACTION_LIBRARY.find((a) => a.id === id);
+      if (!def) return null;
+      return {
+        actionId: def.id,
+        title: def.titleEn,
+        how: def.impact.basis,
+        why: def.impact.qualitative ?? def.impact.basis,
+        timing: def.when[0] ?? 'anytime',
+        effort: def.effort,
+        budgetTier: def.budgetTier,
+        impact: buildItemImpact(def, profile, windows),
+        sourceIds: def.sourceIds,
+      };
+    })
+    .filter((item): item is PlanItem => item !== null);
 }
 
 /** Groups plan items into routine time slots and by category. */
@@ -79,112 +67,92 @@ function groupItems(items: PlanItem[]) {
   };
 }
 
-interface ComputedPlan {
-  snapshotOut: PlanResponseSnapshot;
-  windowsResult: Windows;
-  risk: ReturnType<typeof assessRisk>;
-  exposure: ReturnType<typeof simulateExposure>;
-  grouped: ReturnType<typeof groupItems>;
-  label: string;
-  whoRatioVal: number;
-  pm25: number;
+/**
+ * Builds a complete PlanResponse using only deterministic domain logic.
+ * No LLM call is made. Used as fallback when AI is unavailable or returns invalid output.
+ * @param input - Snapshot, profile, audience, language, standard, and injected clock instant.
+ */
+export function buildFallbackPlan(input: FallbackInput): PlanResponse {
+  const { snapshot, profile, audience, standard, now } = input;
+  const pm25 = snapshot.current.pm25;
+  const summary = summarise(snapshot, standard, now);
+  const windowsResult: Windows = findWindows(snapshot.hourly, now) ?? {};
+  const risk = assessRisk(summary.level, profile, standard);
+
+  const candidateActions = filterActions({ severity: summary.level, profile, budget: profile.budget, audience });
+  const selectedIds = buildFallbackActionIds(candidateActions, summary.level);
+  const selectedEffects = candidateActions
+    .filter((a) => selectedIds.includes(a.id))
+    .flatMap((a) => a.effects);
+  const exposure = simulateExposure({
+    profile,
+    pm25,
+    severity: summary.level,
+    exerciseWindowPm25: windowsResult.exerciseBest?.meanPm25,
+    effects: selectedEffects,
+  });
+
+  const snapshotOut: PlanResponseSnapshot = {
+    level: summary.level,
+    label: summary.label,
+    index: summary.index,
+    standard,
+    whoRatio: summary.whoRatio,
+    trend: summary.trend,
+    current: snapshot.current,
+    stale: false,
+  };
+
+  return assemblePlanResponse(input, snapshotOut, windowsResult, risk, exposure, buildPlanItems(selectedIds, profile, windowsResult));
 }
 
-/** Assembles the final PlanResponse from pre-computed parts. */
-function assemblePlanResponse(input: FallbackInput, plan: ComputedPlan): PlanResponse {
-  const { language, profile } = input;
-  const { snapshotOut, windowsResult, risk, exposure, grouped, label, whoRatioVal, pm25 } = plan;
+function assemblePlanResponse(
+  input: FallbackInput,
+  snapshotOut: PlanResponseSnapshot,
+  windowsResult: Windows,
+  risk: ReturnType<typeof assessRisk>,
+  exposure: ReturnType<typeof simulateExposure>,
+  selectedActions: PlanItem[],
+): PlanResponse {
+  const { language, profile, audience, snapshot, now } = input;
+  const grouped = groupItems(selectedActions);
+  const banner = t('fallback.banner', language);
   return {
     source: 'rules-fallback',
-    generatedAt: input.now.toISOString(),
+    generatedAt: now.toISOString(),
     language,
     snapshot: snapshotOut,
     windows: windowsResult,
     risk,
-    headline: `Air quality is ${label} — here is what you can do today.`,
-    situationSummary: `Current PM2.5 is ${pm25.toFixed(0)} µg/m³ (${whoRatioVal.toFixed(1)}× WHO 24-h guideline). ${t('disclaimer.general', language)}`,
-    routine: {
-      morning: [...grouped.morning, ...grouped.anytime.slice(0, 2)],
-      daytime: grouped.daytime,
-      evening: grouped.evening,
-    },
+    headline: t('fallback.headline', language, { label: snapshotOut.label }),
+    situationSummary: t('fallback.situation', language, {
+      pm25: snapshot.current.pm25.toFixed(0),
+      ratio: snapshotOut.whoRatio.toFixed(1),
+      banner,
+    }),
+    routine: { morning: [...grouped.morning, ...grouped.anytime.slice(0, 2)], daytime: grouped.daytime, evening: grouped.evening },
     indoor: grouped.indoor,
     sustainable: grouped.sustainable,
-    familyNotes: buildFamilyNotes(profile, snapshotOut.level),
-    exposure: {
-      baselineLabel: 'Estimated exposure without plan',
-      withPlanLabel: 'Estimated exposure with plan',
-      reductionPct: exposure.reductionPct,
-      assumptions: exposure.assumptions,
-    },
+    familyNotes: buildFamilyNotes(profile, snapshotOut.level, language),
+    communityNote: audience === 'community' ? banner : undefined,
+    exposure: { baselineLabel: 'Estimated exposure without plan', withPlanLabel: 'Estimated exposure with plan', reductionPct: exposure.reductionPct, assumptions: exposure.assumptions },
     disclaimers: [t('disclaimer.general', language), t('disclaimer.redFlag', language)],
     sources: ['who-aqg-2021', 'cpcb-naqi', 'epa-aqi-2026', 'airwise-exposure-model'],
   };
 }
 
-/**
- * Builds a complete PlanResponse using only deterministic domain logic.
- * No LLM call is made. Used as fallback when AI is unavailable or returns invalid output.
- */
-export function buildFallbackPlan(input: FallbackInput): PlanResponse {
-  const { snapshot, profile, audience, standard, now } = input;
-  const pm25 = snapshot.current.pm25;
-  const pm10 = snapshot.current.pm10;
-
-  const { index, level } = standard === 'IN_NAQI'
-    ? naqiFromPm(pm25, pm10)
-    : { index: snapshot.current.usAqi ?? usAqiFromPm25(pm25), level: levelFromUsAqi(snapshot.current.usAqi ?? usAqiFromPm25(pm25)) };
-
-  const label = severityLabel(level, standard);
-  const whoRatioVal = computeWhoRatio(pm25);
-  const windowsResult: Windows = findWindows(snapshot.hourly, now) ?? {};
-  const risk = assessRisk(level, profile, standard);
-  const candidateActions = filterActions({ severity: level, profile, budget: profile.budget, audience });
-  const selectedIds = buildFallbackActionIds(candidateActions, level);
-  const selectedEffects = candidateActions.filter((a) => selectedIds.includes(a.id)).flatMap((a) => a.effects);
-  const exposure = simulateExposure({ profile, pm25, severity: level, effects: selectedEffects });
-  const snapshotOut: PlanResponseSnapshot = {
-    level, label, index, standard, whoRatio: whoRatioVal,
-    trend: computeTrend(snapshot), current: snapshot.current, stale: false,
-  };
-  return assemblePlanResponse(input, {
-    snapshotOut, windowsResult, risk, exposure,
-    grouped: groupItems(buildPlanItems(selectedIds)),
-    label, whoRatioVal, pm25,
-  });
-}
-
 function buildFamilyNotes(
   profile: PlanRequest['profile'],
   level: SeverityLevel,
+  language: Language,
 ): Array<{ group: SensitiveGroup; note: string }> {
   const notes: Array<{ group: SensitiveGroup; note: string }> = [];
   if (level < 2) return notes;
-  if (profile.children0to12 > 0) {
-    notes.push({ group: 'children', note: `Children breathe more air per body weight. Limit outdoor play above level ${level}.` });
-  }
-  if (profile.olderAdults > 0) {
-    notes.push({ group: 'older_adults', note: 'Adults 65+ are at higher risk. Reduce outdoor exposure today.' });
-  }
-  if (profile.pregnancy) {
-    notes.push({ group: 'pregnancy', note: 'Pregnancy increases sensitivity. Stay indoors during peak hours.' });
-  }
+  if (profile.children0to12 > 0) notes.push({ group: 'children', note: t('family.children', language) });
+  if (profile.olderAdults > 0) notes.push({ group: 'older_adults', note: t('family.older_adults', language) });
+  if (profile.pregnancy) notes.push({ group: 'pregnancy', note: t('family.pregnancy', language) });
   if (profile.respiratoryOrCardiac) {
-    notes.push({ group: 'respiratory_cardiac', note: 'Respiratory and cardiac conditions are aggravated by PM2.5. Follow your doctor\'s advice.' });
+    notes.push({ group: 'respiratory_cardiac', note: t('family.respiratory_cardiac', language) });
   }
   return notes;
-}
-
-function computeTrend(snapshot: AirSnapshot): Trend {
-  const hourly = snapshot.hourly;
-  if (hourly.length < 6) return 'steady';
-  const recent = hourly.slice(0, 3).map((h) => h.pm25);
-  const future = hourly.slice(3, 9).map((h) => h.pm25);
-  const avg = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / arr.length;
-  const recentAvg = avg(recent);
-  if (recentAvg === 0) return 'steady';
-  const diff = (avg(future) - recentAvg) / recentAvg;
-  if (diff > TREND_CHANGE_RATIO) return 'worsening';
-  if (diff < -TREND_CHANGE_RATIO) return 'improving';
-  return 'steady';
 }

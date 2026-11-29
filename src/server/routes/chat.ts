@@ -14,14 +14,19 @@ export function createChatRouter(chatService: ChatService, logger: Logger): Rout
       const msg = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
       return void next(new ValidationError(msg));
     }
-    const data = result.data;
-    const contextSummary = `Location: ${data.location.label}. Standard: ${data.standard ?? 'default'}.`;
+    const { location, profile, standard, language, planActionTitles, turns } = result.data;
+    const contextSummary = [
+      `Location: ${location.label}`,
+      `Standard: ${standard ?? 'auto'}`,
+      `Household: children=${profile.children0to12}, elders65+=${profile.olderAdults}, pregnancy=${profile.pregnancy}, respiratory_cardiac=${profile.respiratoryOrCardiac}`,
+      `Lifestyle: commute=${profile.commuteMode}(${profile.commuteKmOneWay}km), cooking=${profile.cookingFuel}, heating=${profile.heating}, purifier=${profile.hasPurifier}, budget=${profile.budget}`,
+    ].join('. ');
     try {
       const response = await chatService.chat({
-        language: data.language,
+        language,
         contextSummary,
-        planActionTitles: data.planActionTitles ?? [],
-        turns: data.turns,
+        planActionTitles: planActionTitles ?? [],
+        turns,
       });
       logger.debug({ source: response.source }, 'Chat reply sent');
       res.json(response);

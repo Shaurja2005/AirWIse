@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { SYSTEM_PROMPT } from './system.js';
 
 export interface CandidateForPrompt {
@@ -20,6 +19,7 @@ export interface PlanPromptFacts {
   exerciseBest: string;
   household: string;
   lifestyle: string;
+  community?: string;
   candidates: CandidateForPrompt[];
 }
 
@@ -33,6 +33,7 @@ export function buildPlanPrompt(facts: PlanPromptFacts): { system: string; user:
     .join('\n');
 
   const target = facts.audience === 'family' ? '8–12' : '6–10';
+  const communityLine = facts.community ? `\n- community_group: ${facts.community}` : '';
 
   const user = `LANGUAGE: ${facts.language}
 AUDIENCE: ${facts.audience}
@@ -45,7 +46,7 @@ CONTEXT:
 - worst_window_local: ${facts.worst}
 - exercise_window_local: ${facts.exerciseBest}
 - household: ${facts.household}
-- lifestyle: ${facts.lifestyle}
+- lifestyle: ${facts.lifestyle}${communityLine}
 CANDIDATE_ACTIONS (choose from these by id):
 ${candidateLines}
 
@@ -55,75 +56,3 @@ For each selected action write personalisedWhy and howTo tailored to the househo
 
   return { system: SYSTEM_PROMPT, user };
 }
-
-/** Zod schema validating the LLM plan response before allow-listing action ids. */
-export const llmPlanResponseSchema = z.object({
-  headline: z.string().max(120),
-  situationSummary: z.string().max(400),
-  priorityActionIds: z.array(z.string()).max(3),
-  items: z
-    .array(
-      z.object({
-        actionId: z.string(),
-        personalisedWhy: z.string().max(300),
-        howTo: z.string().max(300),
-        timing: z.enum(['morning', 'daytime', 'evening', 'anytime']),
-      }),
-    )
-    .min(1)
-    .max(14),
-  familyNotes: z
-    .array(
-      z.object({
-        group: z.enum(['children', 'older_adults', 'pregnancy', 'respiratory_cardiac']),
-        note: z.string().max(200),
-      }),
-    )
-    .optional()
-    .default([]),
-  communityNote: z.string().max(300).optional(),
-});
-
-export type LlmPlanResponse = z.infer<typeof llmPlanResponseSchema>;
-
-/** JSON schema passed as responseSchema to the Gemini API. */
-export const LLM_RESPONSE_SCHEMA: Record<string, unknown> = {
-  type: 'object',
-  required: ['headline', 'situationSummary', 'priorityActionIds', 'items'],
-  properties: {
-    headline: { type: 'string', maxLength: 120 },
-    situationSummary: { type: 'string', maxLength: 400 },
-    priorityActionIds: { type: 'array', maxItems: 3, items: { type: 'string' } },
-    items: {
-      type: 'array',
-      minItems: 1,
-      maxItems: 14,
-      items: {
-        type: 'object',
-        required: ['actionId', 'personalisedWhy', 'howTo', 'timing'],
-        properties: {
-          actionId: { type: 'string' },
-          personalisedWhy: { type: 'string', maxLength: 300 },
-          howTo: { type: 'string', maxLength: 300 },
-          timing: { type: 'string', enum: ['morning', 'daytime', 'evening', 'anytime'] },
-        },
-      },
-    },
-    familyNotes: {
-      type: 'array',
-      maxItems: 4,
-      items: {
-        type: 'object',
-        required: ['group', 'note'],
-        properties: {
-          group: {
-            type: 'string',
-            enum: ['children', 'older_adults', 'pregnancy', 'respiratory_cardiac'],
-          },
-          note: { type: 'string', maxLength: 200 },
-        },
-      },
-    },
-    communityNote: { type: 'string', maxLength: 300 },
-  },
-};

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const LLM_RESPONSE_SCHEMA = {
+/** JSON Schema passed as `responseJsonSchema` to the Gemini API. */
+export const LLM_RESPONSE_SCHEMA: Record<string, unknown> = {
   type: 'object',
   required: ['headline', 'situationSummary', 'priorityActionIds', 'items'],
   properties: {
@@ -37,9 +38,9 @@ export const LLM_RESPONSE_SCHEMA = {
         },
       },
     },
-    communityNote: { type: 'string', maxLength: 300 },
+    communityNote: { type: ['string', 'null'], maxLength: 300 },
   },
-} as const;
+};
 
 export const llmPlanItemSchema = z.object({
   actionId: z.string().min(1).max(50),
@@ -59,7 +60,7 @@ export const llmPlanResponseSchema = z.object({
   priorityActionIds: z.array(z.string().min(1).max(50)).max(3),
   items: z.array(llmPlanItemSchema).min(1).max(12),
   familyNotes: z.array(llmFamilyNoteSchema).max(4).optional(),
-  communityNote: z.string().max(300).optional(),
+  communityNote: z.string().max(300).nullish(),
 });
 
 export type LlmPlanOutput = z.infer<typeof llmPlanResponseSchema>;

@@ -1,6 +1,13 @@
-import { AQI_INDEX_MAX, AQI_INDEX_MIN, WHO_PM25_24H_UG_M3 } from '../../shared/constants.js';
+import {
+  AQI_INDEX_MAX,
+  AQI_INDEX_MIN,
+  TREND_CHANGE_RATIO,
+  TREND_NEXT_HOURS,
+  TREND_PREVIOUS_HOURS,
+  WHO_PM25_24H_UG_M3,
+} from '../../shared/constants.js';
 import { ValidationError } from '../../shared/errors.js';
-import type { AqiStandard, SeverityLevel } from '../../shared/types.js';
+import type { AirSnapshot, AqiStandard, HourPoint, SeverityLevel, SeveritySummary, Trend } from '../../shared/types.js';
 
 /** One linear AQI breakpoint segment. Concentrations are µg/m³ except where noted. */
 export interface Breakpoint {
@@ -40,43 +47,20 @@ export const EPA_PM25_BANDS: readonly Breakpoint[] = [
   { bpLo: 225.5, bpHi: 325.4, iLo: 301, iHi: 500 },
 ];
 
-export const NAQI_LABELS = [
-  'Good',
-  'Satisfactory',
-  'Moderate',
-  'Poor',
-  'Very Poor',
-  'Severe',
-] as const;
-
-export const US_AQI_LABELS = [
-  'Good',
-  'Moderate',
-  'Unhealthy for Sensitive Groups',
-  'Unhealthy',
-  'Very Unhealthy',
-  'Hazardous',
-] as const;
-
+export const NAQI_LABELS = ['Good', 'Satisfactory', 'Moderate', 'Poor', 'Very Poor', 'Severe'] as const;
+export const US_AQI_LABELS = ['Good', 'Moderate', 'Unhealthy for Sensitive Groups', 'Unhealthy', 'Very Unhealthy', 'Hazardous'] as const;
 export const SEVERITY_ICONS = ['✔', '●', '▲', '◆', '✖', '⬣'] as const;
 
-/**
- * Rejects concentrations that cannot be an air measurement.
- * @param value - Candidate concentration, µg/m³.
- * @param name - Field name used in the error.
- */
+const MS_PER_HOUR = 3_600_000;
+
+/** Rejects concentrations that cannot be an air measurement. @param value - Candidate concentration, µg/m³. @param name - Field name used in the error. */
 export function assertConcentration(value: number, name: string): void {
   if (!Number.isFinite(value) || value < 0) {
     throw new ValidationError(`${name} must be a finite number of 0 or more.`);
   }
 }
 
-/**
- * Linear sub-index. Clamps to 0–500. At a shared breakpoint the lower band wins,
- * which matches the CPCB golden values (30 → 50, not a second 50 from the next band).
- * @param concentration - Pollutant concentration in the same unit as the bands.
- * @param bands - Ordered breakpoint table.
- */
+/** Linear sub-index, clamped to 0–500. @param concentration - Pollutant concentration. @param bands - Breakpoint table. */
 export function subIndex(concentration: number, bands: readonly Breakpoint[]): number {
   assertConcentration(concentration, 'concentration');
   const last = bands[bands.length - 1];
@@ -87,36 +71,31 @@ export function subIndex(concentration: number, bands: readonly Breakpoint[]): n
   return clampIndex(interpolate(concentration, band));
 }
 
-/**
- * Indian National AQI from PM2.5 and optional PM10, current-hour and therefore indicative.
- * @param pm25 - µg/m³, finite and ≥ 0.
- * @param pm10 - µg/m³ when the sensor reports it.
- */
-export function naqiFromPm(pm25: number, pm10?: number): {
-  index: number;
-  level: SeverityLevel;
-  dominantPollutant: 'pm25' | 'pm10';
-} {
+/** Indian National AQI from PM2.5 and optional PM10 (indicative hourly). @param pm25 - µg/m³. @param pm10 - µg/m³ optional. */
+export function naqiFromPm(pm25: number, pm10?: number): { index: number; level: SeverityLevel; dominantPollutant: 'pm25' | 'pm10' } {
   const pm25Index = subIndex(pm25, NAQI_PM25_BANDS);
   const pm10Index = pm10 === undefined ? -1 : subIndex(pm10, NAQI_PM10_BANDS);
   const pm10Wins = pm10Index > pm25Index;
   const index = pm10Wins ? pm10Index : pm25Index;
-  return {
-    index,
-    level: levelFromNaqi(index),
-    dominantPollutant: pm10Wins ? 'pm10' : 'pm25',
-  };
+  return { index, level: levelFromNaqi(index), dominantPollutant: pm10Wins ? 'pm10' : 'pm25' };
 }
 
-/**
- * US AQI from a PM2.5 concentration when the provider did not send `us_aqi`.
- * Truncates to 1 decimal, then rounds the index to the nearest integer.
- * @param pm25 - µg/m³.
- */
+/** US AQI from PM2.5 when provider omitted `us_aqi`. Truncates to 1 decimal, rounds index. @param pm25 - µg/m³. */
 export function usAqiFromPm25(pm25: number): number {
   assertConcentration(pm25, 'pm25');
   const truncated = Math.trunc(pm25 * 10) / 10;
   return Math.round(subIndex(truncated, EPA_PM25_BANDS));
+}
+
+/** Inverse EPA PM2.5 approximation from US AQI (0–500) for manual AQI-only entry. @param aqi - US AQI. */
+export function pm25FromUsAqi(aqi: number): number {
+  assertConcentration(aqi, 'usAqi');
+  const clamped = clampIndex(aqi);
+  const band = EPA_PM25_BANDS.find((b) => clamped <= b.iHi) ?? EPA_PM25_BANDS[EPA_PM25_BANDS.length - 1];
+  if (!band) return 0;
+  const span = band.iHi - band.iLo;
+  if (span <= 0) return band.bpHi;
+  return Math.round((band.bpLo + ((band.bpHi - band.bpLo) * (clamped - band.iLo)) / span) * 10) / 10;
 }
 
 /** Maps an NAQI index to the 0–5 ladder. @param index - 0–500. */
@@ -129,18 +108,12 @@ export function levelFromUsAqi(index: number): SeverityLevel {
   return levelFromBreaks(index, [50, 100, 150, 200, 300]);
 }
 
-/**
- * Default standard for a country. India uses NAQI; everyone else uses US AQI.
- * @param countryCode - ISO 3166-1 alpha-2, any case. Missing means US AQI.
- */
+/** Default standard for a country. India uses NAQI; everyone else uses US AQI. @param countryCode - ISO alpha-2. */
 export function standardForCountry(countryCode: string | undefined): AqiStandard {
   return countryCode?.toUpperCase() === 'IN' ? 'IN_NAQI' : 'US_AQI';
 }
 
-/**
- * Ratio of a PM2.5 reading to the WHO 24-hour guideline (15 µg/m³), 1 decimal.
- * @param pm25 - µg/m³.
- */
+/** Ratio of PM2.5 to WHO 24-hour guideline (15 µg/m³), 1 decimal. @param pm25 - µg/m³. */
 export function whoRatio(pm25: number): number {
   assertConcentration(pm25, 'pm25');
   return Math.round((pm25 / WHO_PM25_24H_UG_M3) * 10) / 10;
@@ -157,11 +130,55 @@ export function severityIcon(level: SeverityLevel): string {
   return SEVERITY_ICONS[level];
 }
 
+/** Computes improving/steady/worsening trend comparing next 6 h vs prior 3 h around `now`. @param hourly - Forecast series. @param now - Current time optional. */
+export function computeTrend(hourly: HourPoint[], now?: Date): Trend {
+  if (hourly.length < 6) return 'steady';
+  const ref = now?.getTime();
+  let recent: number[] = [];
+  let future: number[] = [];
+  if (ref !== undefined) {
+    recent = hourly.filter((h) => inRange(h.time, ref - TREND_PREVIOUS_HOURS * MS_PER_HOUR, ref)).map((h) => h.pm25);
+    future = hourly.filter((h) => inRange(h.time, ref, ref + TREND_NEXT_HOURS * MS_PER_HOUR)).map((h) => h.pm25);
+  }
+  if (recent.length === 0 || future.length === 0) {
+    recent = hourly.slice(0, TREND_PREVIOUS_HOURS).map((h) => h.pm25);
+    future = hourly.slice(TREND_PREVIOUS_HOURS, TREND_PREVIOUS_HOURS + TREND_NEXT_HOURS).map((h) => h.pm25);
+  }
+  const avg = (arr: number[]): number => arr.reduce((s, v) => s + v, 0) / (arr.length || 1);
+  const recentAvg = avg(recent);
+  if (recentAvg <= 0) return 'steady';
+  const diff = (avg(future) - recentAvg) / recentAvg;
+  if (diff > TREND_CHANGE_RATIO) return 'worsening';
+  if (diff < -TREND_CHANGE_RATIO) return 'improving';
+  return 'steady';
+}
+
+/** Computes severity summary for a snapshot under a given standard. @param snapshot - Air snapshot. @param standard - AQI standard. @param now - Optional clock instant for trend. */
+export function summarise(snapshot: AirSnapshot, standard: AqiStandard, now?: Date): SeveritySummary {
+  const { pm25, pm10, usAqi } = snapshot.current;
+  const computed = standard === 'IN_NAQI'
+    ? naqiFromPm(pm25, pm10)
+    : { index: usAqi ?? usAqiFromPm25(pm25), level: levelFromUsAqi(usAqi ?? usAqiFromPm25(pm25)), dominantPollutant: 'us_aqi' as const };
+  return {
+    level: computed.level,
+    label: severityLabel(computed.level, standard),
+    index: Math.round(computed.index),
+    standard,
+    dominantPollutant: computed.dominantPollutant,
+    whoRatio: whoRatio(pm25),
+    trend: computeTrend(snapshot.hourly, now),
+  };
+}
+
+function inRange(iso: string, startMs: number, endMs: number): boolean {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) && ms >= startMs && ms < endMs;
+}
+
 function interpolate(concentration: number, band: Breakpoint): number {
   const span = band.bpHi - band.bpLo;
   if (span <= 0) return band.iHi;
-  const raw = band.iLo + ((band.iHi - band.iLo) * (concentration - band.bpLo)) / span;
-  return raw;
+  return band.iLo + ((band.iHi - band.iLo) * (concentration - band.bpLo)) / span;
 }
 
 function clampIndex(value: number): number {

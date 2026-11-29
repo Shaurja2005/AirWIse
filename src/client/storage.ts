@@ -1,5 +1,5 @@
 /** Local-storage profile persistence. Never throws — all errors are caught silently. */
-import type { Profile } from '../../shared/types.js';
+import type { Profile } from '../shared/types.js';
 
 const STORAGE_KEY = 'airwise-profile-v1';
 
