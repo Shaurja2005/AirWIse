@@ -11,7 +11,10 @@ import {
   buildPromptFacts,
   toLlmPlanItem,
 } from '../../../src/server/services/planBuilders.js';
-import { ACTION_LIBRARY, filterActions } from '../../../src/server/domain/knowledge/actionLibrary.js';
+import {
+  ACTION_LIBRARY,
+  filterActions,
+} from '../../../src/server/domain/knowledge/actionLibrary.js';
 import type { ActionDef } from '../../../src/server/domain/knowledge/actionLibrary.js';
 import type { Windows, PlanRequest } from '../../../src/shared/types.js';
 import {
@@ -230,7 +233,13 @@ describe('buildPlanCacheKey', () => {
 
   it('produces different key for different language', () => {
     const keyEn = buildPlanCacheKey(4, 'us-aqi', BASE_REQUEST, DELHI_SEVERE, now);
-    const keyHi = buildPlanCacheKey(4, 'us-aqi', { ...BASE_REQUEST, language: 'hi' }, DELHI_SEVERE, now);
+    const keyHi = buildPlanCacheKey(
+      4,
+      'us-aqi',
+      { ...BASE_REQUEST, language: 'hi' },
+      DELHI_SEVERE,
+      now,
+    );
     expect(keyEn).not.toBe(keyHi);
   });
 
