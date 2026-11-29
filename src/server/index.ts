@@ -32,8 +32,12 @@ const airService = new AirQualityService(airProvider, airCache, logger, clock);
 const planService = new PlanService(airService, llmClient, planCache, logger, config, clock);
 const chatService = new ChatService(llmClient, logger, config);
 
-const app = createApp({ airService, planService, chatService, airProvider, config, logger, airCache });
+export const app = createApp({ airService, planService, chatService, airProvider, config, logger, airCache });
 
-app.listen(config.PORT, () => {
-  logger.info({ port: config.PORT, env: config.NODE_ENV }, 'AirWise server started');
-});
+if (process.env['VERCEL'] !== '1') {
+  app.listen(config.PORT, () => {
+    logger.info({ port: config.PORT, env: config.NODE_ENV }, 'AirWise server started');
+  });
+}
+
+export default app;

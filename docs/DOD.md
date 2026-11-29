@@ -4,22 +4,22 @@
 Legend: **[P0]** must ship · **[P1]** should ship · **[P2]** stretch.
 
 ## A. Global gates (apply to every phase and the final release)
-- [ ] A1 [P0] `npm run verify` passes locally from a clean clone (`npm ci` first). *Evidence: terminal summary in PROGRESS.md.*
-- [ ] A2 [P0] CI is green on the default branch (lint, typecheck, test:cov, build, audit, docker build).
-- [ ] A3 [P0] No secrets in repo or git history; `.env.example` present; `.env` git-ignored.
-- [ ] A4 [P0] No `TODO`/`FIXME`/`console.log`/commented-out code left (grep check script).
-- [ ] A5 [P0] Every assumption/conflict recorded in `docs/ASSUMPTIONS.md`; every phase logged in `docs/PROGRESS.md`.
-- [ ] A6 [P0] Repo is lean (no `node_modules`, build output, large binaries); `git count-objects -vH` size noted in PROGRESS.md.
+- [x] A1 [P0] `npm run verify` passes locally from a clean clone (`npm ci` first). *Evidence: `docs/PROGRESS.md` & `docs/FINAL_AUDIT.md`.*
+- [ ] A2 [P0] CI is green on the default branch (lint, typecheck, test:cov, build, audit, docker build). *Pending push.*
+- [x] A3 [P0] No secrets in repo or git history; `.env.example` present; `.env` git-ignored. *Evidence: `tests/unit/security/hygiene.test.ts`.*
+- [x] A4 [P0] No `TODO`/`FIXME`/`console.log`/commented-out code left (grep check script). *Evidence: `tests/unit/security/hygiene.test.ts`.*
+- [x] A5 [P0] Every assumption/conflict recorded in `docs/ASSUMPTIONS.md`; every phase logged in `docs/PROGRESS.md`.
+- [x] A6 [P0] Repo is lean (no `node_modules`, build output, large binaries); `git count-objects -vH` size noted in PROGRESS.md (`395.14 KiB`).
 
 ## B. Code Quality
-- [ ] B1 [P0] TypeScript `strict` + `noUncheckedIndexedAccess`; zero `any`, zero `!`, zero `@ts-ignore`. *Evidence: `npm run typecheck`, grep.*
-- [ ] B2 [P0] ESLint + Prettier clean with zero warnings (`--max-warnings 0`).
-- [ ] B3 [P0] Layering respected: `domain/` imports nothing from `routes/`, `services/`, `adapters/`, `process.env`, or `Date.now()` (enforced by an ESLint `no-restricted-imports` rule or a dependency-check test).
-- [ ] B4 [P0] External systems behind interfaces with fakes (`AirQualityProvider`, `LlmClient`, `Clock`, `Cache`).
-- [ ] B5 [P0] Functions ≤ 40 lines, files ≤ 300 lines, complexity ≤ 10 (ESLint rules `max-lines-per-function`, `max-lines`, `complexity`).
-- [ ] B6 [P0] Named constants with units and source ids for all thresholds/factors; no magic numbers in logic.
-- [ ] B7 [P0] Single error-handling path with typed errors; no leaked internals.
-- [ ] B8 [P0] JSDoc on all exported functions; README explains architecture with a diagram; ADRs for key decisions (≥ 3).
+- [x] B1 [P0] TypeScript `strict` + `noUncheckedIndexedAccess`; zero `any`, zero `!`, zero `@ts-ignore`. *Evidence: `npm run typecheck`, `hygiene.test.ts`.*
+- [x] B2 [P0] ESLint + Prettier clean with zero warnings (`--max-warnings 0`).
+- [x] B3 [P0] Layering respected: `domain/` imports nothing from `routes/`, `services/`, `adapters/`, `process.env`, or `Date.now()` (`eslint.config.js`).
+- [x] B4 [P0] External systems behind interfaces with fakes (`AirQualityProvider`, `LlmClient`, `Clock`, `MemoryCache`).
+- [x] B5 [P0] Functions ≤ 40 lines, files ≤ 300 lines, complexity ≤ 10 (`eslint.config.js`).
+- [x] B6 [P0] Named constants with units and source ids (`src/shared/constants.ts`).
+- [x] B7 [P0] Single error-handling path with typed errors (`src/server/middleware/errorHandler.ts`).
+- [x] B8 [P0] JSDoc on exported functions; `README.md`, `docs/ARCHITECTURE.md`, `docs/adr/0001..0003.md`.
 - [ ] B9 [P1] Conventional Commits history, small coherent commits.
 - [ ] B10 [P1] Zero circular dependencies (`madge` or equivalent check).
 

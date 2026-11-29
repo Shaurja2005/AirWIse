@@ -64,6 +64,16 @@ if (gzipped.byteLength > GZIP_BUDGET_BYTES) {
 const kb = (gzipped.byteLength / 1024).toFixed(1);
 console.log(`✓ client bundle: ${kb} KB gzip → public/assets/${hashedName}`);
 
+// Check CSS gzip budget (<= 15 KB).
+const CSS_BUDGET_BYTES = 15_360;
+const cssCode = readFileSync(join(root, 'public', 'styles.css'));
+const cssGzipped = gzipSync(cssCode);
+if (cssGzipped.byteLength > CSS_BUDGET_BYTES) {
+  const cssKb = (cssGzipped.byteLength / 1024).toFixed(1);
+  throw new Error(`CSS bundle ${cssKb} KB gzip exceeds 15 KB budget.`);
+}
+console.log(`✓ styles.css: ${(cssGzipped.byteLength / 1024).toFixed(1)} KB gzip`);
+
 // Update index.html with hashed filename.
 let html = readFileSync(indexHtml, 'utf8');
 html = html.replace(/src="\/assets\/client[^"]*\.js"/, `src="/assets/${hashedName}"`);

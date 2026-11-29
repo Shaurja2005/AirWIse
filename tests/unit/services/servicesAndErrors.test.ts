@@ -12,7 +12,7 @@ import type { LlmClient } from '../../../src/server/adapters/gemini.js';
 import type { AirQualityProvider } from '../../../src/server/adapters/openMeteo.js';
 import type { AirSnapshot, PlanRequest, PlanResponse } from '../../../src/shared/types.js';
 import { DELHI_SEVERE } from '../../fixtures/airSnapshots.js';
-import { PROFILE_FAMILY_LOW_BUDGET, PROFILE_SOLO_COMMUTER } from '../../fixtures/profiles.js';
+import { PROFILE_LOW_BUDGET, PROFILE_SOLO_COMMUTER } from '../../fixtures/profiles.js';
 import injectionCorpus from '../../fixtures/injection.json' with { type: 'json' };
 import { z } from 'zod';
 
@@ -66,7 +66,7 @@ describe('PlanService AI path, guardrails & caching', () => {
     expect(llm.generateJson).toHaveBeenCalledTimes(1);
 
     // Different profile produces different cache key
-    await svc.generatePlan({ ...BASE_REQ, profile: PROFILE_FAMILY_LOW_BUDGET });
+    await svc.generatePlan({ ...BASE_REQ, profile: PROFILE_LOW_BUDGET });
     expect(llm.generateJson).toHaveBeenCalledTimes(2);
   });
 

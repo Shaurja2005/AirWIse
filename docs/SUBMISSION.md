@@ -88,9 +88,9 @@ Gemini picks and explains actions from a vetted library; every figure comes from
 and if the model is down, a deterministic plan still works.
 
 Quality evidence (all reproducible):
-• <N> tests, <x>% coverage (domain <z>%)
-• axe-core: 0 violations across <N> UI states
-• JS bundle <xx> KB gzipped
+• 178 tests, 87.5% line coverage (domain 98.4%)
+• axe-core: 0 violations
+• JS bundle 11.9 KB gzipped (CSS 2.9 KB gzipped)
 • Prompt-injection corpus + schema/id allow-listing for LLM output
 
 How I built it: a rules file + PRD + implementation guide + test plan + Definition of Done fed to

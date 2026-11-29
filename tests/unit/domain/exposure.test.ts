@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { doseProxy, simulateExposure, type SimEffect } from '../../../src/server/domain/exposure.js';
-import { PROFILE_SOLO_COMMUTER, PROFILE_MAX_EXERCISE, PROFILE_WFH_LOW_BUDGET } from '../../fixtures/profiles.js';
+import { PROFILE_SOLO_COMMUTER, PROFILE_MAX_EXERCISE, PROFILE_WFH } from '../../fixtures/profiles.js';
 import type { CommuteMode, Profile, SeverityLevel } from '../../../src/shared/types.js';
 
 const NO_EFFECTS: readonly SimEffect[] = [];
@@ -50,7 +50,7 @@ describe('simulateExposure', () => {
   });
 
   it('wfh profile with zero commute and zero exercise still handles indoor effects', () => {
-    const r = simulateExposure({ profile: PROFILE_WFH_LOW_BUDGET, pm25: 180, severity: 4, effects: ['purifier', 'windows-closed-peak'] });
+    const r = simulateExposure({ profile: PROFILE_WFH, pm25: 180, severity: 4, effects: ['purifier', 'windows-closed-peak'] });
     expect(r.reductionPct.mid).toBeGreaterThan(0);
   });
 
