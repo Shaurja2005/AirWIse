@@ -79,43 +79,24 @@ function groupItems(items: PlanItem[]) {
   };
 }
 
-/**
- * Builds a complete PlanResponse using only deterministic domain logic.
- * No LLM call is made. Used as fallback when AI is unavailable or returns invalid output.
- */
-export function buildFallbackPlan(input: FallbackInput): PlanResponse {
-  const { snapshot, profile, audience, language, standard, now } = input;
-  const pm25 = snapshot.current.pm25;
-  const pm10 = snapshot.current.pm10;
+interface ComputedPlan {
+  snapshotOut: PlanResponseSnapshot;
+  windowsResult: Windows;
+  risk: ReturnType<typeof assessRisk>;
+  exposure: ReturnType<typeof simulateExposure>;
+  grouped: ReturnType<typeof groupItems>;
+  label: string;
+  whoRatioVal: number;
+  pm25: number;
+}
 
-  const { index, level } = standard === 'IN_NAQI'
-    ? naqiFromPm(pm25, pm10)
-    : { index: snapshot.current.usAqi ?? usAqiFromPm25(pm25), level: levelFromUsAqi(snapshot.current.usAqi ?? usAqiFromPm25(pm25)) };
-
-  const label = severityLabel(level, standard);
-  const trend = computeTrend(snapshot);
-  const whoRatioVal = computeWhoRatio(pm25);
-  const windowsResult: Windows = findWindows(snapshot.hourly, now) ?? {};
-  const risk = assessRisk(level, profile, standard);
-
-  const candidateActions = filterActions({ severity: level, profile, budget: profile.budget, audience });
-  const selectedIds = buildFallbackActionIds(candidateActions, level);
-  const selectedActions = buildPlanItems(selectedIds);
-  const grouped = groupItems(selectedActions);
-
-  const selectedEffects = candidateActions
-    .filter((a) => selectedIds.includes(a.id))
-    .flatMap((a) => a.effects);
-  const exposure = simulateExposure({ profile, pm25, severity: level, effects: selectedEffects });
-
-  const snapshotOut: PlanResponseSnapshot = {
-    level, label, index, standard,
-    whoRatio: whoRatioVal, trend, current: snapshot.current, stale: false,
-  };
-
+/** Assembles the final PlanResponse from pre-computed parts. */
+function assemblePlanResponse(input: FallbackInput, plan: ComputedPlan): PlanResponse {
+  const { language, profile } = input;
+  const { snapshotOut, windowsResult, risk, exposure, grouped, label, whoRatioVal, pm25 } = plan;
   return {
     source: 'rules-fallback',
-    generatedAt: now.toISOString(),
+    generatedAt: input.now.toISOString(),
     language,
     snapshot: snapshotOut,
     windows: windowsResult,
@@ -129,7 +110,7 @@ export function buildFallbackPlan(input: FallbackInput): PlanResponse {
     },
     indoor: grouped.indoor,
     sustainable: grouped.sustainable,
-    familyNotes: buildFamilyNotes(profile, level),
+    familyNotes: buildFamilyNotes(profile, snapshotOut.level),
     exposure: {
       baselineLabel: 'Estimated exposure without plan',
       withPlanLabel: 'Estimated exposure with plan',
@@ -139,6 +120,38 @@ export function buildFallbackPlan(input: FallbackInput): PlanResponse {
     disclaimers: [t('disclaimer.general', language), t('disclaimer.redFlag', language)],
     sources: ['who-aqg-2021', 'cpcb-naqi', 'epa-aqi-2026', 'airwise-exposure-model'],
   };
+}
+
+/**
+ * Builds a complete PlanResponse using only deterministic domain logic.
+ * No LLM call is made. Used as fallback when AI is unavailable or returns invalid output.
+ */
+export function buildFallbackPlan(input: FallbackInput): PlanResponse {
+  const { snapshot, profile, audience, standard, now } = input;
+  const pm25 = snapshot.current.pm25;
+  const pm10 = snapshot.current.pm10;
+
+  const { index, level } = standard === 'IN_NAQI'
+    ? naqiFromPm(pm25, pm10)
+    : { index: snapshot.current.usAqi ?? usAqiFromPm25(pm25), level: levelFromUsAqi(snapshot.current.usAqi ?? usAqiFromPm25(pm25)) };
+
+  const label = severityLabel(level, standard);
+  const whoRatioVal = computeWhoRatio(pm25);
+  const windowsResult: Windows = findWindows(snapshot.hourly, now) ?? {};
+  const risk = assessRisk(level, profile, standard);
+  const candidateActions = filterActions({ severity: level, profile, budget: profile.budget, audience });
+  const selectedIds = buildFallbackActionIds(candidateActions, level);
+  const selectedEffects = candidateActions.filter((a) => selectedIds.includes(a.id)).flatMap((a) => a.effects);
+  const exposure = simulateExposure({ profile, pm25, severity: level, effects: selectedEffects });
+  const snapshotOut: PlanResponseSnapshot = {
+    level, label, index, standard, whoRatio: whoRatioVal,
+    trend: computeTrend(snapshot), current: snapshot.current, stale: false,
+  };
+  return assemblePlanResponse(input, {
+    snapshotOut, windowsResult, risk, exposure,
+    grouped: groupItems(buildPlanItems(selectedIds)),
+    label, whoRatioVal, pm25,
+  });
 }
 
 function buildFamilyNotes(

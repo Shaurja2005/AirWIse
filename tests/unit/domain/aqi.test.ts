@@ -42,13 +42,11 @@ describe('usAqiFromPm25', () => {
 });
 
 describe('levelFromNaqi', () => {
-  it.each([[0, 0], [50, 0], [51, 1], [100, 1], [101, 2], [200, 2], [201, 3], [300, 3], [301, 4], [400, 4], [401, 5], [500, 5]] as [number, number][])
-    ('NAQI=%d → level %d', (idx, exp) => expect(levelFromNaqi(idx)).toBe(exp));
+  it.each([[0, 0], [50, 0], [51, 1], [100, 1], [101, 2], [200, 2], [201, 3], [300, 3], [301, 4], [400, 4], [401, 5], [500, 5]] as [number, number][])('NAQI=%d → level %d', (idx, exp) => expect(levelFromNaqi(idx)).toBe(exp));
 });
 
 describe('levelFromUsAqi', () => {
-  it.each([[0, 0], [50, 0], [51, 1], [100, 1], [101, 2], [150, 2], [151, 3], [200, 3], [201, 4], [300, 4], [301, 5], [500, 5]] as [number, number][])
-    ('US AQI=%d → level %d', (idx, exp) => expect(levelFromUsAqi(idx)).toBe(exp));
+  it.each([[0, 0], [50, 0], [51, 1], [100, 1], [101, 2], [150, 2], [151, 3], [200, 3], [201, 4], [300, 4], [301, 5], [500, 5]] as [number, number][])('US AQI=%d → level %d', (idx, exp) => expect(levelFromUsAqi(idx)).toBe(exp));
 });
 
 describe('standardForCountry', () => {
@@ -89,3 +87,4 @@ describe('assertConcentration (via naqiFromPm)', () => {
     expect(() => naqiFromPm(NaN, 0)).toThrow(ValidationError);
   });
 });
+

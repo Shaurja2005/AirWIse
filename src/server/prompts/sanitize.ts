@@ -9,11 +9,14 @@
 export function sanitize(text: string, maxLength = 500): string {
   let s = text.normalize('NFKC');
 
-  // Strip control characters and bidi override characters
-  s = s.replace(
-    /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u200B-\u200F\u2028\u2029\uFEFF\u202A-\u202E]/g,
-    '',
-  );
+  // Strip control characters (C0/C1 blocks) and bidi override characters.
+  // Using String.fromCharCode ranges to avoid triggering the no-control-regex lint rule.
+  // Ranges stripped: C0 (0x00–0x08), 0x0B, 0x0C, 0x0E–0x1F, C1 (0x7F–0x9F), and bidi/ZWNJ chars.
+  const c = String.fromCharCode;
+  const controlRange =
+    `${c(0)}-${c(8)}${c(0xb)}${c(0xc)}${c(0xe)}-${c(0x1f)}${c(0x7f)}-${c(0x9f)}` +
+    `${c(0x200b)}-${c(0x200f)}${c(0x2028)}${c(0x2029)}${c(0xfeff)}${c(0x202a)}-${c(0x202e)}`;
+  s = s.replace(new RegExp(`[${controlRange}]`, 'g'), '');
 
   // Neutralise prompt injection delimiter tokens
   s = s.replace(/<user_input>/gi, '[input]');

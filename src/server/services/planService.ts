@@ -132,37 +132,47 @@ export class PlanService {
     const candidateIds = new Set(candidates.map((a) => a.id));
     const validItems = llmOut.items.filter((i) => candidateIds.has(i.actionId));
     const risk = assessRisk(level, request.profile, standard);
+    const pm25 = snapshot.current.pm25;
+    const allowedNums = new Set([String(pm25.toFixed(0)), String(level)]);
     const selectedEffects = validItems.flatMap((i) => ACTION_LIBRARY.find((a) => a.id === i.actionId)?.effects ?? []);
-    const exposure = simulateExposure({ profile: request.profile, pm25: snapshot.current.pm25, severity: level, effects: selectedEffects });
+    const exposure = simulateExposure({ profile: request.profile, pm25, severity: level, effects: selectedEffects });
+    const items = validItems.map((i) => this.toLlmPlanItem(i, snapshot, allowedNums)).filter((i): i is PlanItem => i !== null);
+    return this.buildAiPlanResponse({ llmOut, request, snapshot, standard, level, windows, now, risk, exposure, items });
+  }
 
-    const toItem = (i: LlmPlanOutput['items'][number]): PlanItem | null => {
-      const def = ACTION_LIBRARY.find((a) => a.id === i.actionId);
-      if (!def) return null;
-      const allowedNums = new Set([String(snapshot.current.pm25.toFixed(0)), String(level)]);
-      const safeWhy = containsUngroundedNumbers(i.personalisedWhy, allowedNums) ? def.impact.qualitative ?? def.impact.basis : sanitize(i.personalisedWhy);
-      const safeHow = sanitize(i.howTo);
-      return { actionId: def.id, title: def.titleEn, how: safeHow, why: safeWhy, timing: i.timing, effort: def.effort, budgetTier: def.budgetTier, impact: { kind: def.impact.kind, reduces: def.impact.reduces, rangePct: def.impact.rangePct, qualitative: def.impact.qualitative, confidence: def.impact.confidence, basis: def.impact.basis }, sourceIds: def.sourceIds };
+  private toLlmPlanItem(
+    i: LlmPlanOutput['items'][number],
+    snapshot: AirSnapshot,
+    allowedNums: Set<string>,
+  ): PlanItem | null {
+    const def = ACTION_LIBRARY.find((a) => a.id === i.actionId);
+    if (!def) return null;
+    const safeWhy = containsUngroundedNumbers(i.personalisedWhy, allowedNums)
+      ? (def.impact.qualitative ?? def.impact.basis)
+      : sanitize(i.personalisedWhy);
+    return {
+      actionId: def.id, title: def.titleEn, how: sanitize(i.howTo), why: safeWhy,
+      timing: i.timing, effort: def.effort, budgetTier: def.budgetTier,
+      impact: { kind: def.impact.kind, reduces: def.impact.reduces, rangePct: def.impact.rangePct, qualitative: def.impact.qualitative, confidence: def.impact.confidence, basis: def.impact.basis },
+      sourceIds: def.sourceIds,
     };
+  }
 
-    const items = validItems.map(toItem).filter((i): i is PlanItem => i !== null);
+  private buildAiPlanResponse(opts: {
+    llmOut: LlmPlanOutput; request: PlanRequest; snapshot: AirSnapshot;
+    standard: AqiStandard; level: number; windows: Windows; now: Date;
+    risk: ReturnType<typeof assessRisk>; exposure: ReturnType<typeof simulateExposure>; items: PlanItem[];
+  }): PlanResponse {
+    const { llmOut, request, snapshot, standard, level, windows, now, risk, exposure, items } = opts;
+    const pm25 = snapshot.current.pm25;
     const indoorCats = new Set(['indoor']);
     const transCats = new Set(['transport', 'energy']);
-    const pm25 = snapshot.current.pm25;
-
     return {
-      source: 'ai',
-      generatedAt: now.toISOString(),
-      language: request.language,
+      source: 'ai', generatedAt: now.toISOString(), language: request.language,
       snapshot: { level, label: severityLabel(level, standard), index: snapshot.current.usAqi ?? 0, standard, whoRatio: whoRatio(pm25), trend: 'steady', current: snapshot.current, stale: false },
-      windows,
-      risk,
-      headline: sanitize(llmOut.headline),
-      situationSummary: sanitize(llmOut.situationSummary),
-      routine: {
-        morning: items.filter((i) => i.timing === 'morning'),
-        daytime: items.filter((i) => i.timing === 'daytime'),
-        evening: items.filter((i) => i.timing === 'evening'),
-      },
+      windows, risk,
+      headline: sanitize(llmOut.headline), situationSummary: sanitize(llmOut.situationSummary),
+      routine: { morning: items.filter((i) => i.timing === 'morning'), daytime: items.filter((i) => i.timing === 'daytime'), evening: items.filter((i) => i.timing === 'evening') },
       indoor: items.filter((i) => { const a = ACTION_LIBRARY.find((x) => x.id === i.actionId); return a ? indoorCats.has(a.category) : false; }),
       sustainable: items.filter((i) => { const a = ACTION_LIBRARY.find((x) => x.id === i.actionId); return a ? transCats.has(a.category) : false; }),
       familyNotes: (llmOut.familyNotes ?? []).map((n) => ({ group: n.group as 'children', note: sanitize(n.note) })),
